@@ -49,9 +49,87 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const organizationId = String(body.organizationId ?? "");
+
+    // Bulk: create clients from Won leads that aren't clients yet
+    if (body.importFromWon === true) {
+      const productIdFilter =
+        body.productId && isMongoObjectId(String(body.productId))
+          ? String(body.productId)
+          : null;
+      const wonLeads = await prisma.lead.findMany({
+        where: {
+          isDeleted: false,
+          salesStage: "Won",
+          ...(productIdFilter ? { productId: productIdFilter } : {}),
+          ...(canViewAllLeads(user.role) ? {} : { ownerId: user.id }),
+        },
+        orderBy: { closedAt: "desc" },
+        take: 200,
+      });
+      let created = 0;
+      let skipped = 0;
+      for (const lead of wonLeads) {
+        const exists = await prisma.client.findFirst({
+          where: {
+            isDeleted: false,
+            OR: [
+              { leadId: lead.id },
+              {
+                organizationId: lead.organizationId,
+                productId: lead.productId,
+              },
+            ],
+          },
+        });
+        if (exists) {
+          skipped++;
+          continue;
+        }
+        await prisma.client.create({
+          data: {
+            organizationId: lead.organizationId,
+            productId: lead.productId,
+            leadId: lead.id,
+            ownerId: lead.ownerId ?? user.id,
+            status: "Active",
+            engagementStage: "Onboarding",
+            contacted: true,
+            lastContactedAt: lead.closedAt ?? new Date(),
+            contractValue: lead.wonValue,
+          },
+        });
+        created++;
+      }
+      return NextResponse.json({ created, skipped });
+    }
+
+    let organizationId = String(body.organizationId ?? "");
+    const orgName = str(body.orgName);
+
+    if ((!organizationId || !isMongoObjectId(organizationId)) && orgName) {
+      const candidates = await prisma.organization.findMany({
+        where: { isDeleted: false },
+        select: { id: true, orgName: true },
+        take: 2000,
+      });
+      const existingOrg = candidates.find(
+        (o) => o.orgName.trim().toLowerCase() === orgName.toLowerCase(),
+      );
+      if (existingOrg) {
+        organizationId = existingOrg.id;
+      } else {
+        const createdOrg = await prisma.organization.create({
+          data: { orgName },
+        });
+        organizationId = createdOrg.id;
+      }
+    }
+
     if (!isMongoObjectId(organizationId)) {
-      return NextResponse.json({ error: "organizationId required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Type a company / organization name (or pick an existing one)" },
+        { status: 400 },
+      );
     }
 
     const org = await prisma.organization.findFirst({

@@ -4,6 +4,7 @@ import { getSessionUser, isManagerRole } from "@/lib/auth";
 import { DEFAULT_PRODUCTS } from "@/lib/constants";
 import { logActivity } from "@/lib/leads";
 import {
+  isUniversityImport,
   leadCodeNumber,
   normalizeStage,
   normalizeTemperature,
@@ -105,72 +106,91 @@ async function resolveProduct(
   }
 
   if (def) {
-    const created = await prisma.product.create({
-      data: {
-        name: def.name,
-        code: def.code,
-        prefix: def.prefix,
-        nextNumber: 1,
-        isActive: true,
-      },
-    });
-    const row: ProductRow = {
-      id: created.id,
-      name: created.name,
-      code: created.code,
-      prefix: created.prefix,
-      nextNumber: created.nextNumber,
-      isActive: created.isActive,
-    };
-    indexProduct(productByKey, row);
-    return row;
-  }
-
-  // Unknown product name — create with inferred code from name / lead id
-  const prefix =
-    prefixFromLeadCode(leadCode) ||
-    productRaw.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() ||
-    "PR";
-  const code = prefix.slice(0, 6);
-  try {
-    const created = await prisma.product.create({
-      data: {
-        name: productRaw,
-        code,
-        prefix: code,
-        nextNumber: 1,
-        isActive: true,
-      },
-    });
-    const row: ProductRow = {
-      id: created.id,
-      name: created.name,
-      code: created.code,
-      prefix: created.prefix,
-      nextNumber: created.nextNumber,
-      isActive: created.isActive,
-    };
-    indexProduct(productByKey, row);
-    return row;
-  } catch {
-    // code collision — try fetch existing by code
-    const byCode = await prisma.product.findFirst({
-      where: { OR: [{ code }, { name: productRaw }] },
-    });
-    if (byCode) {
+    try {
+      const created = await prisma.product.create({
+        data: {
+          name: def.name,
+          code: def.code,
+          prefix: def.prefix,
+          nextNumber: 1,
+          isActive: true,
+        },
+      });
       const row: ProductRow = {
-        id: byCode.id,
-        name: byCode.name,
-        code: byCode.code,
-        prefix: byCode.prefix,
-        nextNumber: byCode.nextNumber,
-        isActive: byCode.isActive,
+        id: created.id,
+        name: created.name,
+        code: created.code,
+        prefix: created.prefix,
+        nextNumber: created.nextNumber,
+        isActive: created.isActive,
       };
       indexProduct(productByKey, row);
       return row;
+    } catch {
+      const byCode = await prisma.product.findFirst({
+        where: { OR: [{ code: def.code }, { name: def.name }] },
+      });
+      if (byCode) {
+        const row: ProductRow = {
+          id: byCode.id,
+          name: byCode.name,
+          code: byCode.code,
+          prefix: byCode.prefix,
+          nextNumber: byCode.nextNumber,
+          isActive: byCode.isActive,
+        };
+        indexProduct(productByKey, row);
+        return row;
+      }
     }
-    return null;
   }
+
+  // Do not invent products like "General" — only known defaults are auto-created
+  return null;
+}
+
+/** Allocate next Lead ID (GM001…) even when product.nextNumber is stale. */
+async function allocateLeadCode(
+  product: ProductRow,
+  knownLeadCodes: Set<string>,
+  nextBump: Map<string, number>,
+): Promise<string | null> {
+  let current = nextBump.get(product.id);
+  if (current == null) {
+    const existing = await prisma.lead.findMany({
+      where: { leadCode: { startsWith: product.prefix } },
+      select: { leadCode: true },
+    });
+    let maxN = Math.max(0, product.nextNumber - 1);
+    const prefixUpper = product.prefix.toUpperCase();
+    for (const row of existing) {
+      if (!row.leadCode.toUpperCase().startsWith(prefixUpper)) continue;
+      const n = leadCodeNumber(row.leadCode);
+      if (n != null) maxN = Math.max(maxN, n);
+    }
+    current = maxN + 1;
+  }
+
+  for (let guard = 0; guard < 5000; guard++) {
+    const candidate = `${product.prefix}${String(current).padStart(3, "0")}`;
+    if (knownLeadCodes.has(candidate)) {
+      current++;
+      continue;
+    }
+    const clash = await prisma.lead.findFirst({
+      where: { leadCode: candidate },
+      select: { id: true },
+    });
+    if (clash) {
+      knownLeadCodes.add(candidate);
+      current++;
+      continue;
+    }
+    knownLeadCodes.add(candidate);
+    nextBump.set(product.id, current + 1);
+    return candidate;
+  }
+  return null;
 }
 
 export const maxDuration = 300;
@@ -204,8 +224,17 @@ export async function POST(req: Request) {
       );
     }
 
+    // Hide accidental "General" product from future use
+    await prisma.product.updateMany({
+      where: {
+        OR: [{ name: "General" }, { code: "GEN" }, { prefix: "GEN" }],
+        isActive: true,
+      },
+      data: { isActive: false },
+    });
+
     const [products, users] = await Promise.all([
-      prisma.product.findMany(),
+      prisma.product.findMany({ where: { isActive: true } }),
       prisma.user.findMany({ where: { isActive: true } }),
     ]);
 
@@ -217,6 +246,17 @@ export async function POST(req: Request) {
     for (const p of products) {
       indexProduct(productByKey, p);
     }
+
+    const universitySheet = isUniversityImport(
+      Object.keys(mapping),
+      mapping,
+    );
+    const defaultProductName = universitySheet
+      ? "GRCMentor"
+      : products.find((p) => p.code === "GM")?.name ||
+        products.find((p) => p.code === "VF")?.name ||
+        products[0]?.name ||
+        "GRCMentor";
 
     const codesInBatch = new Set<string>();
     for (const row of rows) {
@@ -280,8 +320,12 @@ export async function POST(req: Request) {
         );
         if (def) productRaw = def.name;
       }
+      // University sheets → GRCMentor automatically; never invent "General"
       if (!productRaw) {
-        productRaw = "General";
+        productRaw = defaultProductName;
+      }
+      if (/^general$/i.test(productRaw)) {
+        productRaw = defaultProductName;
       }
 
       const beforeKeys = productByKey.size;
@@ -316,32 +360,17 @@ export async function POST(req: Request) {
           continue;
         }
       } else {
-        let current = nextBump.get(product.id) ?? product.nextNumber;
-        // Skip ahead if generated code already exists in DB
-        for (let guard = 0; guard < 50; guard++) {
-          const candidate = `${product.prefix}${String(current).padStart(3, "0")}`;
-          if (knownLeadCodes.has(candidate)) {
-            current++;
-            continue;
-          }
-          const clash = await prisma.lead.findFirst({
-            where: { leadCode: candidate },
-            select: { id: true },
-          });
-          if (clash) {
-            knownLeadCodes.add(candidate);
-            current++;
-            continue;
-          }
-          leadCode = candidate;
-          nextBump.set(product.id, current + 1);
-          break;
-        }
-        if (!leadCode) {
+        const allocated = await allocateLeadCode(
+          product,
+          knownLeadCodes,
+          nextBump,
+        );
+        if (!allocated) {
           errors++;
           errorLines.push(`Row ${rowLabel}: could not allocate Lead ID`);
           continue;
         }
+        leadCode = allocated;
       }
 
       let ownerId = defaultOwnerId;
@@ -393,10 +422,13 @@ export async function POST(req: Request) {
           data: {
             orgName: orgName.slice(0, 500),
             websiteDomain: mapped.websiteDomain?.slice(0, 300) || null,
-            industry: mapped.industry?.slice(0, 200) || null,
+            industry:
+              mapped.industry?.slice(0, 200) ||
+              (universitySheet ? "Higher Education" : null),
             city: city?.slice(0, 120) || null,
             country: country.slice(0, 120),
             notes: mapped.location?.slice(0, 2000) || null,
+            companyType: universitySheet ? "University" : null,
           },
         });
 

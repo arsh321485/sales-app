@@ -42,11 +42,23 @@ export const OUTREACH_HEADER_ALIASES: Record<string, ImportFieldKey> = {
   "company name": "orgName",
   "org name": "orgName",
   organization: "orgName",
+  university: "orgName",
+  "university name": "orgName",
+  "college name": "orgName",
+  college: "orgName",
+  institute: "orgName",
+  "institute name": "orgName",
+  "institution name": "orgName",
   "contact name": "contactName",
   contact: "contactName",
   "full name": "contactName",
+  "individual name": "contactName",
+  "person name": "contactName",
+  "faculty name": "contactName",
+  "professor name": "contactName",
   designation: "designation",
   title: "designation",
+  "job title": "designation",
   email: "email",
   "e-mail": "email",
   phone: "phone",
@@ -167,14 +179,53 @@ export function findHeaderRow(rows: unknown[][]): number {
   for (let i = 0; i < maxScan; i++) {
     const cells = (rows[i] ?? []).map((c) => normalizeHeader(String(c ?? "")));
     const hasLead = cells.some((c) => c === "lead id" || c === "lead code");
-    const hasCompany = cells.some((c) => c === "company" || c === "company name");
+    const hasCompany = cells.some(
+      (c) =>
+        c === "company" ||
+        c === "company name" ||
+        c === "university name" ||
+        c === "university" ||
+        c === "college name" ||
+        c === "institute name",
+    );
     const hasProduct = cells.some((c) => c === "product");
+    const hasPerson = cells.some(
+      (c) =>
+        c === "contact name" ||
+        c === "individual name" ||
+        c === "full name" ||
+        c === "email",
+    );
     if ((hasLead || hasProduct) && hasCompany) return i;
+    if (hasCompany && hasPerson) return i;
   }
   for (let i = 0; i < maxScan; i++) {
     if ((rows[i] ?? []).some((c) => String(c ?? "").trim())) return i;
   }
   return 0;
+}
+
+/** University / higher-ed sheets → default product GRCMentor */
+export function isUniversityImport(
+  headers: string[],
+  mapping?: Record<string, string>,
+): boolean {
+  const headerHit = headers.some((h) => {
+    const n = normalizeHeader(h);
+    return (
+      n.includes("university") ||
+      n.includes("college") ||
+      n.includes("institute") ||
+      n.includes("faculty") ||
+      n === "individual name"
+    );
+  });
+  if (headerHit) return true;
+  if (!mapping) return false;
+  return Object.keys(mapping).some((h) => {
+    const n = normalizeHeader(h);
+    return n.includes("university") || n.includes("college") || n.includes("institute");
+  });
 }
 
 export function cellToString(v: unknown): string {

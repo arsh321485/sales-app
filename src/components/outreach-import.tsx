@@ -4,7 +4,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
 import { Badge, Panel } from "@/components/ui";
-import { IMPORT_FIELDS, type ImportFieldKey } from "@/lib/import-outreach";
+import {
+  IMPORT_FIELDS,
+  isUniversityImport,
+  type ImportFieldKey,
+} from "@/lib/import-outreach";
 
 type PreviewPayload = {
   fileName: string;
@@ -51,6 +55,11 @@ export function OutreachImportPanel({
       leadCode: values.includes("leadCode"),
     };
   }, [mapping]);
+
+  const universityMode = useMemo(
+    () => (preview ? isUniversityImport(preview.headers, mapping) : false),
+    [preview, mapping],
+  );
 
   async function onFile(file: File, sheet?: string) {
     setBusy(true);
@@ -289,14 +298,24 @@ export function OutreachImportPanel({
             </table>
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            {universityMode ? (
+              <Badge tone="ok">
+                University sheet → product GRCMentor · Lead IDs auto (GM…)
+              </Badge>
+            ) : null}
             <Badge tone={mappedHints.leadCode ? "ok" : "neutral"}>
-              Lead ID {mappedHints.leadCode ? "mapped" : "optional"}
+              Lead ID {mappedHints.leadCode ? "mapped" : "auto if blank"}
             </Badge>
-            <Badge tone={mappedHints.product ? "ok" : "neutral"}>
-              Product {mappedHints.product ? "mapped" : "optional"}
+            <Badge tone={mappedHints.product || universityMode ? "ok" : "neutral"}>
+              Product{" "}
+              {mappedHints.product
+                ? "mapped"
+                : universityMode
+                  ? "GRCMentor (auto)"
+                  : "optional"}
             </Badge>
             <Badge tone={mappedHints.orgName ? "ok" : "neutral"}>
-              Company {mappedHints.orgName ? "mapped" : "optional"}
+              Company / University {mappedHints.orgName ? "mapped" : "optional"}
             </Badge>
             <Badge tone={mappedHints.contactName ? "ok" : "neutral"}>
               Contact {mappedHints.contactName ? "mapped" : "optional"}
@@ -362,10 +381,10 @@ export function OutreachImportPanel({
             <p className="mt-2 text-xs text-[var(--accent)]">{progress}</p>
           ) : null}
           <p className="mt-2 text-xs text-[var(--muted)]">
-            Creates Organization + Contact + Lead per row. Lead IDs from Excel are
-            kept when present; otherwise the next product ID (VF001…) is generated.
-            Missing Company/Contact is OK. Products are auto-created when needed
-            (VaptFix, GRCMentor, …). Large files import in batches of {CHUNK}.
+            Creates Organization + Contact + Lead per row. Lead IDs are automated
+            when blank (e.g. GM001…). University sheets (University Name / College)
+            default to <strong>GRCMentor</strong>. Large files import in batches of{" "}
+            {CHUNK}.
           </p>
         </Panel>
       ) : null}

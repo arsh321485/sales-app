@@ -66,7 +66,7 @@ export default async function ResearchPage({
   return (
     <div>
       <PageHeader
-        title="Research"
+        title="Organizations"
         description="Company & contact research workspace — build verified organizations, then convert contacts into pipeline leads."
         actions={
           <>

@@ -38,17 +38,23 @@ export function NewClientForm({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [orgName, setOrgName] = useState("");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
     const fd = new FormData(e.currentTarget);
+    const typed = String(fd.get("orgName") || "").trim();
+    const pickedId = String(fd.get("organizationId") || "");
     const res = await fetch("/api/clients", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        organizationId: String(fd.get("organizationId")),
+        orgName: typed || undefined,
+        organizationId: pickedId || undefined,
         productId: String(fd.get("productId") || "") || null,
         status: String(fd.get("status") || "Active"),
         engagementStage: String(fd.get("engagementStage") || "Engaged"),
@@ -67,19 +73,65 @@ export function NewClientForm({
     router.refresh();
   }
 
+  async function importFromWon() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const res = await fetch("/api/clients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        importFromWon: true,
+        productId: defaultProductId || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setError(data.error ?? "Import failed");
+      return;
+    }
+    setNotice(
+      `Imported ${data.created ?? 0} from Won leads` +
+        (data.skipped ? ` (${data.skipped} already clients)` : ""),
+    );
+    router.refresh();
+  }
+
   return (
     <form onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label className="text-sm sm:col-span-2 lg:col-span-3">
-        <span className="mb-1 block text-[var(--muted)]">Organization</span>
-        <select name="organizationId" className={field} required>
-          <option value="">Select…</option>
+        <span className="mb-1 block text-[var(--muted)]">
+          Organization name (type freely — no need to pick from a list)
+        </span>
+        <input
+          name="orgName"
+          list="client-org-suggestions"
+          className={field}
+          placeholder="e.g. Acme Corp or J.C. Bose University"
+          value={orgName}
+          onChange={(e) => setOrgName(e.target.value)}
+          required
+        />
+        <datalist id="client-org-suggestions">
           {organizations.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.orgName}
-            </option>
+            <option key={o.id} value={o.orgName} />
           ))}
-        </select>
+        </datalist>
       </label>
+      <div className="sm:col-span-2 lg:col-span-3">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void importFromWon()}
+          className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-60"
+        >
+          Import already available Won deals as clients
+        </button>
+        <p className="mt-1 text-xs text-[var(--muted)]">
+          Pulls organizations from closed-Won leads into this list automatically.
+        </p>
+      </div>
       <label className="text-sm">
         <span className="mb-1 block text-[var(--muted)]">Product</span>
         <select
@@ -127,10 +179,11 @@ export function NewClientForm({
         <span className="mb-1 block text-[var(--muted)]">Notes</span>
         <textarea name="notes" rows={2} className={field} />
       </label>
-      <div>
+      <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={busy} className={btn}>
           {busy ? "Saving…" : "Add client"}
         </button>
+        {notice ? <span className="text-sm text-emerald-800">{notice}</span> : null}
       </div>
       {error ? (
         <p className="sm:col-span-2 lg:col-span-3 text-sm text-rose-700">{error}</p>
