@@ -121,7 +121,6 @@ export function DocumentsLibrary({
             <form
               action={(fd) => onUpload(fd)}
               className="space-y-2 text-sm"
-              encType="multipart/form-data"
             >
               <input
                 name="title"

@@ -49,6 +49,7 @@ model Product {
   leads        Lead[]
   resources    SalesResource[]
   targets      RevenueTarget[]
+  clients      Client[]
 }
 
 model Organization {
@@ -87,13 +88,72 @@ model Organization {
   updatedAt     DateTime @updatedAt
   isDeleted     Boolean  @default(false)
 
-  contacts Contact[]
-  leads    Lead[]
-  researchJobs ResearchJob[]
+  contacts       Contact[]
+  leads          Lead[]
+  researchJobs   ResearchJob[]
+  certifications OrganizationCertification[]
+  clients        Client[]
 
   @@index([orgName])
   @@index([websiteDomain])
   @@index([researchStatus])
+}
+
+/** ISO / product certifications attached to an organization (SOC step 6) */
+model OrganizationCertification {
+  id                 String    @id @default(auto()) @map("_id") @db.ObjectId
+  organizationId     String    @db.ObjectId
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  name               String // e.g. ISO 27001
+  standard           String? // ISO 27001:2022
+  certificationBody  String? // issuing CB
+  accreditationBody  String? // IAF, UAF, IAS, …
+  issueDate          DateTime?
+  expiryDate         DateTime?
+  // Active | Expired | Suspended | Pending | Unknown
+  status             String    @default("Unknown")
+  scope              String?
+  certificateNumber  String?
+  sourceUrl          String?
+  verificationStatus String    @default("Unverified") // Unverified | AI | Human | Website
+  notes              String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([organizationId])
+  @@index([status])
+}
+
+/**
+ * Existing clients — organizations with ongoing commercial engagement (SOC step 2).
+ * Often created from a Won lead; keeps engagement status separate from the pipeline.
+ */
+model Client {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  organizationId   String    @db.ObjectId
+  organization     Organization @relation(fields: [organizationId], references: [id])
+  productId        String?   @db.ObjectId
+  product          Product?  @relation(fields: [productId], references: [id])
+  leadId           String?   @db.ObjectId
+  ownerId          String?   @db.ObjectId
+  // Active | Onboarding | AtRisk | Paused | Churned
+  status           String    @default("Active")
+  // Onboarding | Engaged | Renewal | Expansion | Support
+  engagementStage  String?
+  contacted        Boolean   @default(false)
+  lastContactedAt  DateTime?
+  nextFollowUpAt   DateTime?
+  contractValue    Float?
+  currency         String    @default("INR")
+  notes            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  isDeleted        Boolean   @default(false)
+
+  @@index([organizationId])
+  @@index([productId])
+  @@index([ownerId])
+  @@index([status])
 }
 
 model Contact {

@@ -114,6 +114,9 @@ export default async function LeadDetailPage({
         leadId={lead.id}
         salesStage={lead.salesStage}
         temperature={lead.temperature}
+        organizationId={lead.organizationId}
+        productId={lead.productId}
+        wonValue={lead.wonValue}
         isManager={isManagerRole(user.role)}
         users={users.map((u) => ({ id: u.id, name: u.name }))}
         teamsMeetingUrlDefault={process.env.NEXT_PUBLIC_TEAMS_MEETING_URL || undefined}

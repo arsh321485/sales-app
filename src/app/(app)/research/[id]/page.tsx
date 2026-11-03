@@ -28,6 +28,7 @@ export default async function ResearchDetailPage({
     include: {
       contacts: { where: { isDeleted: false }, orderBy: { createdAt: "desc" } },
       researchJobs: { orderBy: { createdAt: "desc" }, take: 20 },
+      certifications: { orderBy: { updatedAt: "desc" } },
     },
   });
   if (!org) notFound();
@@ -165,6 +166,21 @@ export default async function ResearchDetailPage({
         users={users.map((u) => ({ id: u.id, name: u.name }))}
         isManager={manager}
         currentUserId={user.id}
+        certifications={org.certifications.map((c) => ({
+          id: c.id,
+          name: c.name,
+          standard: c.standard,
+          certificationBody: c.certificationBody,
+          accreditationBody: c.accreditationBody,
+          issueDate: c.issueDate?.toISOString() ?? null,
+          expiryDate: c.expiryDate?.toISOString() ?? null,
+          status: c.status,
+          scope: c.scope,
+          certificateNumber: c.certificateNumber,
+          sourceUrl: c.sourceUrl,
+          verificationStatus: c.verificationStatus,
+          notes: c.notes,
+        }))}
       />
     </div>
   );

@@ -24,6 +24,8 @@ import {
   Search,
   Database,
   Shield,
+  Boxes,
+  Building2,
 } from "lucide-react";
 import { cn } from "@/lib/constants";
 
@@ -37,6 +39,8 @@ type NavUser = {
 
 const salesNav = [
   { href: "/", label: "My Work", icon: ClipboardList },
+  { href: "/products", label: "Products", icon: Boxes },
+  { href: "/clients", label: "Existing clients", icon: Building2 },
   { href: "/research", label: "Research", icon: Search },
   { href: "/research/sources", label: "Research Sources", icon: Database },
   { href: "/research/privacy", label: "Privacy & Suppression", icon: Shield },

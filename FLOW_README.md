@@ -251,12 +251,35 @@ Use **Research** in the sidebar to build trusted company + decision-maker profil
 1. **Research** (`/research`) — search companies, see the 17 company fields coverage, status (Draft / Needs review / Published / Stale).
 2. **New Research Org** (`/research/new`) — add a company manually. Every saved value records a **FieldClaim** (source, URL, date, method, confidence) — see Provenance on the detail page.
 3. **Enrich from website** — on the company page, click Enrich. The app fetches the official website (description, LinkedIn company, phone, published emails) and only publishes values with confidence ≥ 0.8; the rest stays as claims for review.
-4. **Contacts** — add decision-makers on the company page. Department + seniority are auto-classified from title. Personal emails are blocked; suppressed people cannot be added. Use **Verify email** (syntax + MX; `Valid` needs an SMTP probe, so MX-only shows `Unknown`).
-5. **Convert to Lead** — pick a product on a contact row → creates an Outreach Lead (source = Research) for the logged-in user (manager can assign). Then work it in My Leads as usual.
-6. **Research Sources** (`/research/sources`) — licensing register (built-in registry/GLEIF/Wikidata/website/feed list; managers can add their own sources).
-7. **Privacy & Suppression** (`/research/privacy`) — add opt-out / erasure suppressions and log privacy events (Notice / Objection / Access / Erasure / Correction). Erasure/Objection auto-suppresses the email.
+4. **AI research (OpenAI)** — on the company page, click **Run AI research**. Needs `OPENAI_API_KEY` in `.env` (optional `OPENAI_MODEL`, default `gpt-4o-mini`). Fills company profile blanks, adds ISO certification rows, suggests decision-makers, and records provenance claims with method `llm` + source references. Always review before outreach.
+5. **Certifications** — on the company page, add ISO / management-system certs (name, standard, certification body, accreditation body like IAF/UAF/IAS, issue/expiry, status, scope). AI research can also create these.
+6. **Contacts** — add decision-makers on the company page. Department + seniority are auto-classified from title. Personal emails are blocked; suppressed people cannot be added. Use **Verify email** (syntax + MX; `Valid` needs an SMTP probe, so MX-only shows `Unknown`).
+7. **Convert to Lead** — pick a product on a contact row → creates an Outreach Lead (source = Research) for the logged-in user (manager can assign). Then work it in My Leads as usual.
+8. **Research Sources** (`/research/sources`) — licensing register (built-in registry/GLEIF/Wikidata/website/feed list; managers can add their own sources).
+9. **Privacy & Suppression** (`/research/privacy`) — add opt-out / erasure suppressions and log privacy events (Notice / Objection / Access / Erasure / Correction). Erasure/Objection auto-suppresses the email.
 
-Not in this in-app version: bulk registry crawlers, GPU LLM farms, and licensed feed contracts — those remain external pipelines that should feed this app via its Research APIs (`/api/research/*`).
+Not in this in-app version: MapLead Generator integration, merging Research into a single Org module (kept separate per product decision), bulk registry crawlers, and licensed feed contracts.
+
+---
+
+## 11. Product workspaces & existing clients (Sales App SOC)
+
+### Products (`/products`)
+
+- One card / tab per product with leads, open pipeline, won value, and target progress.
+- Open a product → workspace with pipeline-by-stage, product revenue targets (managers can add/delete), organizations/prospects for that product, existing clients, and recent leads.
+- **Leads** and **Clients** also have product tabs so data stays separated.
+
+### Revenue targets
+
+- Managers set product-wise targets on **Revenue targets** (`/revenue`) or inside a product workspace.
+- Progress = Won value YTD vs latest product target for the year.
+
+### Existing clients (`/clients`)
+
+- Database of retained / won accounts with status (Active, Onboarding, AtRisk, …), engagement stage, contacted flag, follow-up dates, contract value.
+- Client detail shows chronological activities, meetings, demos, follow-ups, and document sends for that organization.
+- From a **Won** lead workspace, use **Add as existing client** to promote the deal.
 
 ---
 

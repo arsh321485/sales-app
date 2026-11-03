@@ -5,6 +5,10 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge, Panel } from "@/components/ui";
 import {
+  CertificationsPanel,
+  type CertRow,
+} from "@/components/certifications-panel";
+import {
   BUSINESS_MODELS,
   BUSINESS_STAGES,
   COMPANY_TYPES,
@@ -120,6 +124,7 @@ export function ResearchDetail({
   claims,
   jobs,
   products,
+  certifications = [],
 }: {
   org: ResearchOrgDetail;
   contacts: ResearchContact[];
@@ -129,6 +134,7 @@ export function ResearchDetail({
   users: SimpleItem[];
   isManager: boolean;
   currentUserId: string;
+  certifications?: CertRow[];
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -141,6 +147,11 @@ export function ResearchDetail({
   const [publishedEmails, setPublishedEmails] = useState<string[]>([]);
   const [enrichSummary, setEnrichSummary] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+
+  // OpenAI research
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
 
   // Per-contact convert / verify state
   const [convertProduct, setConvertProduct] = useState<Record<string, string>>({});
@@ -174,6 +185,39 @@ export function ResearchDetail({
     setEnrichSummary(
       data.job?.summary ??
         `Published fields: ${(data.published ?? []).join(", ") || "none"}`,
+    );
+    router.refresh();
+  }
+
+  async function runAiResearch() {
+    setAiBusy(true);
+    setAiError(null);
+    setAiSummary(null);
+    const res = await fetch(`/api/research/organizations/${org.id}/ai-research`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        applyProfile: true,
+        applyCertifications: true,
+        applyContacts: true,
+      }),
+    });
+    const data: {
+      error?: string;
+      job?: { summary?: string | null };
+      published?: string[];
+      certifications?: unknown[];
+      contacts?: unknown[];
+      confidenceNotes?: string | null;
+    } = await res.json().catch(() => ({}));
+    setAiBusy(false);
+    if (!res.ok) {
+      setAiError(data.error ?? "AI research failed");
+      return;
+    }
+    setAiSummary(
+      data.job?.summary ??
+        `Updated ${(data.published ?? []).length} fields, ${data.certifications?.length ?? 0} certs, ${data.contacts?.length ?? 0} contacts.`,
     );
     router.refresh();
   }
@@ -335,6 +379,30 @@ export function ResearchDetail({
         ) : null}
       </Panel>
 
+      <Panel
+        title="AI research (OpenAI)"
+        action={
+          <button
+            type="button"
+            onClick={() => void runAiResearch()}
+            disabled={aiBusy}
+            className={btn}
+          >
+            {aiBusy ? "Researching…" : "Run AI research"}
+          </button>
+        }
+      >
+        <p className="text-sm text-[var(--muted)]">
+          Uses OpenAI to research company background, ISO certifications,
+          decision-makers, and opportunities. Results are saved as claims
+          (method: llm), certifications, and suggested contacts. Requires{" "}
+          <code className="text-xs">OPENAI_API_KEY</code> in the environment.
+          Review AI output before relying on it for outreach.
+        </p>
+        {aiError ? <p className="mt-2 text-sm text-rose-700">{aiError}</p> : null}
+        {aiSummary ? <p className="mt-2 text-sm text-emerald-800">{aiSummary}</p> : null}
+      </Panel>
+
       {error ? <p className="text-sm text-rose-700">{error}</p> : null}
       {notice ? <p className="text-sm text-emerald-800">{notice}</p> : null}
 
@@ -489,6 +557,8 @@ export function ResearchDetail({
           </div>
         </form>
       </Panel>
+
+      <CertificationsPanel organizationId={org.id} certifications={certifications} />
 
       {/* Claims */}
       <Panel title={`Provenance / Claims (${claims.length})`}>

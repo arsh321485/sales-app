@@ -11,6 +11,7 @@ import {
   followUpLabel,
 } from "@/lib/constants";
 import { Badge, Panel } from "@/components/ui";
+import { PromoteWonLeadButton } from "@/components/clients-panel";
 
 const field =
   "w-full rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm";
@@ -26,6 +27,9 @@ type LeadWorkspaceProps = {
   leadId: string;
   salesStage: string;
   temperature: string | null;
+  organizationId?: string;
+  productId?: string;
+  wonValue?: number | null;
   isManager: boolean;
   users: { id: string; name: string }[];
   teamsMeetingUrlDefault?: string;
@@ -109,6 +113,23 @@ export function LeadWorkspace(props: LeadWorkspaceProps) {
 
   return (
     <div className="space-y-4">
+      {props.salesStage === "Won" &&
+      props.organizationId &&
+      props.productId ? (
+        <Panel title="Existing client">
+          <p className="mb-3 text-sm text-[var(--muted)]">
+            This deal is Won. Promote the organization into Existing Clients to
+            track engagement, follow-ups, and renewals.
+          </p>
+          <PromoteWonLeadButton
+            leadId={props.leadId}
+            organizationId={props.organizationId}
+            productId={props.productId}
+            wonValue={props.wonValue}
+          />
+        </Panel>
+      ) : null}
+
       <Panel title="Activities (any order)">
         <div className="mb-4 flex flex-wrap gap-1">
           {tabs.map((t) => (
