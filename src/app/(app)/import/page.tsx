@@ -16,7 +16,7 @@ export default async function ImportPage() {
     <div>
       <PageHeader
         title="Outreach Import"
-        description="Bulk-import from Sales_Pipeline_Tracker.xlsx — Outreach sheet. Columns auto-map to Lead ID, Product, Company, Contact, and the rest."
+        description="Bulk-import outreach, university, or contact sheets (.xlsx / .csv). University_Name maps to University Name / Company; university sheets default to GRCMentor with auto Lead IDs (GM…)."
       />
       <OutreachImportPanel
         products={products.map((p) => ({

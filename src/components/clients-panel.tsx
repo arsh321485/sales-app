@@ -119,17 +119,26 @@ export function NewClientForm({
           ))}
         </datalist>
       </label>
-      <div className="sm:col-span-2 lg:col-span-3">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void importFromWon()}
-          className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-60"
-        >
-          Import already available Won deals as clients
-        </button>
-        <p className="mt-1 text-xs text-[var(--muted)]">
-          Pulls organizations from closed-Won leads into this list automatically.
+      <div className="sm:col-span-2 lg:col-span-3 space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/import"
+            className="rounded-md bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white"
+          >
+            Import universities / contacts from Excel
+          </Link>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void importFromWon()}
+            className="rounded-md border border-[var(--border)] bg-white px-3 py-2 text-sm disabled:opacity-60"
+          >
+            Import already available Won deals as clients
+          </button>
+        </div>
+        <p className="text-xs text-[var(--muted)]">
+          Excel import creates Organizations + Leads (university sheets → GRCMentor).
+          Won-deals import only fills this Existing Clients list.
         </p>
       </div>
       <label className="text-sm">

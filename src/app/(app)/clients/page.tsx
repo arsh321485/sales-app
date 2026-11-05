@@ -53,9 +53,20 @@ export default async function ClientsPage({
         title="Existing clients"
         description="Engagement status, contact history, follow-ups, and next steps for won / retained accounts."
         actions={
-          <Link href="/closure" className="text-sm text-[var(--muted)] hover:text-[var(--ink)]">
-            From Won deals →
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/import"
+              className="rounded-md bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white"
+            >
+              Import from Excel
+            </Link>
+            <Link
+              href="/closure"
+              className="text-sm text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              From Won deals →
+            </Link>
+          </div>
         }
       />
 

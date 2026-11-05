@@ -2,8 +2,8 @@
 export const IMPORT_FIELDS = [
   { key: "leadCode", label: "Lead ID", required: false },
   { key: "product", label: "Product", required: false },
-  { key: "orgName", label: "Company", required: false },
-  { key: "contactName", label: "Contact Name", required: false },
+  { key: "orgName", label: "University Name / Company", required: false },
+  { key: "contactName", label: "Contact / Individual Name", required: false },
   { key: "designation", label: "Designation", required: false },
   { key: "email", label: "Email", required: false },
   { key: "phone", label: "Phone", required: false },
@@ -11,7 +11,7 @@ export const IMPORT_FIELDS = [
   { key: "websiteDomain", label: "Website", required: false },
   { key: "industry", label: "Industry", required: false },
   { key: "geography", label: "Geography (Country / Region)", required: false },
-  { key: "location", label: "Location / Address", required: false },
+  { key: "location", label: "City / Location / Address", required: false },
   { key: "outreachDate", label: "Outreach Date", required: false },
   { key: "outreachChannel", label: "Outreach Channel", required: false },
   { key: "outreachOwner", label: "Outreach Owner", required: false },
@@ -44,21 +44,33 @@ export const OUTREACH_HEADER_ALIASES: Record<string, ImportFieldKey> = {
   organization: "orgName",
   university: "orgName",
   "university name": "orgName",
+  university_name: "orgName",
+  "university-name": "orgName",
   "college name": "orgName",
+  college_name: "orgName",
   college: "orgName",
   institute: "orgName",
   "institute name": "orgName",
+  institute_name: "orgName",
   "institution name": "orgName",
+  institution_name: "orgName",
   "contact name": "contactName",
   contact: "contactName",
   "full name": "contactName",
   "individual name": "contactName",
+  individual_name: "contactName",
   "person name": "contactName",
   "faculty name": "contactName",
   "professor name": "contactName",
   designation: "designation",
   title: "designation",
   "job title": "designation",
+  city: "location",
+  "city name": "location",
+  city_name: "location",
+  "regional group": "geography",
+  regional_group: "geography",
+  region: "geography",
   email: "email",
   "e-mail": "email",
   phone: "phone",
@@ -156,7 +168,12 @@ export function normalizeTemperature(raw: string): string | null {
 }
 
 export function normalizeHeader(h: string) {
-  return h.replace(/\s+/g, " ").trim().toLowerCase();
+  return h
+    .replace(/[_/\\]+/g, " ")
+    .replace(/-/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 }
 
 export function suggestMapping(headers: string[]): Record<string, ImportFieldKey | ""> {
