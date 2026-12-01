@@ -3,6 +3,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./db";
 import { canViewAllLeads } from "./constants";
+import {
+  isProductAdminRole,
+  isSellerRole,
+  isSuperAdminRole,
+  localDayKey,
+} from "./customerchi";
 
 export const SESSION_COOKIE = "pipeline_user_id";
 
@@ -17,10 +23,18 @@ export type SessionUser = {
   role: string;
   teamId: string | null;
   teamName: string | null;
+  emailVerified: boolean;
+  kyuStatus: string;
+  lastCheckInAt: string | null;
+  country: string | null;
 };
 
 export function isManagerRole(role: string) {
-  return role === "SuperAdmin" || role === "SalesManager";
+  return (
+    role === "SuperAdmin" ||
+    role === "SalesManager" ||
+    role === "ProductAdmin"
+  );
 }
 
 export async function hashPassword(password: string) {
@@ -49,6 +63,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       role: user.role,
       teamId: user.teamId,
       teamName: user.team?.name ?? null,
+      emailVerified: user.emailVerified ?? false,
+      kyuStatus: user.kyuStatus ?? "not_started",
+      lastCheckInAt: user.lastCheckInAt?.toISOString() ?? null,
+      country: user.country ?? null,
     };
   } catch {
     return null;
@@ -63,11 +81,66 @@ export async function requireUser(): Promise<SessionUser> {
 
 export async function requireManager(): Promise<SessionUser> {
   const user = await requireUser();
-  if (!isManagerRole(user.role)) redirect("/");
+  if (!isManagerRole(user.role)) redirect("/today");
+  return user;
+}
+
+export async function requireSeller(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (
+    !isSellerRole(user.role) &&
+    !isProductAdminRole(user.role) &&
+    !isSuperAdminRole(user.role)
+  ) {
+    redirect("/login");
+  }
+  return user;
+}
+
+/** Gate: at least one product certified before workspace (training otherwise). */
+export async function requireCertifiedSeller(): Promise<SessionUser> {
+  const user = await requireSeller();
+  if (isSuperAdminRole(user.role) || isProductAdminRole(user.role)) {
+    return user;
+  }
+  const cert = await prisma.sellerCertification.findFirst({
+    where: { userId: user.id, status: "certified" },
+  });
+  if (!cert) redirect("/training");
+  return user;
+}
+
+/** Gate: sellers must check in today before workspace pages. */
+export async function requireCheckedIn(): Promise<SessionUser> {
+  const user = await requireCertifiedSeller();
+  if (isSuperAdminRole(user.role) || isProductAdminRole(user.role)) {
+    return user;
+  }
+  const day = localDayKey();
+  const row = await prisma.checkIn.findUnique({
+    where: { userId_day: { userId: user.id, day } },
+  });
+  if (!row) redirect("/check-in");
   return user;
 }
 
 export function scopeOwnerId(user: SessionUser): string | undefined {
-  if (canViewAllLeads(user.role)) return undefined;
+  if (canViewAllLeads(user.role) || isSuperAdminRole(user.role)) return undefined;
+  if (isProductAdminRole(user.role)) return undefined; // filtered by product assignment in queries
   return user.id;
+}
+
+export async function setSessionCookie(userId: string) {
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, userId, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 30,
+  });
+}
+
+export async function clearSessionCookie() {
+  const jar = await cookies();
+  jar.delete(SESSION_COOKIE);
 }

@@ -21,12 +21,36 @@ model User {
   email        String   @unique
   name         String
   passwordHash String
-  // SuperAdmin | SalesManager | SalesMember | SocialMediaManager | Viewer
+  // SuperAdmin | ProductAdmin | Seller | SalesManager | SalesMember | SocialMediaManager | Viewer
   role         String
   teamId       String?  @db.ObjectId
   team         Team?    @relation(fields: [teamId], references: [id])
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
+
+  // customerchi seller / admin profile
+  country              String?
+  emailVerified        Boolean  @default(false)
+  phone                String?
+  verificationCode     String?
+  verificationExpires  DateTime?
+  // not_started | submitted | under_review | verified | action_needed | reverify_due
+  kyuStatus            String   @default("not_started")
+  kyuIdDocUrl          String?
+  kyuAddressDocUrl     String?
+  kyuBankLetterUrl     String?
+  kyuProvider          String? // persona | sumsub | manual
+  kyuExternalId        String? // vendor inquiry / applicant id
+  kyuVerifiedAt        DateTime?
+  bankAccountName      String?
+  bankIban             String?
+  stripeConnectId      String?
+  timezone             String?  @default("Asia/Dubai")
+  lastCheckInAt        DateTime?
+  lastCheckOutAt       DateTime?
+  // product admin payout approval ceiling (USD); null = none / escalate all
+  payoutLimitUsd       Float?
+  twoFactorEnabled     Boolean  @default(false)
 
   ownedLeads       Lead[]           @relation("LeadOwner")
   activities       Activity[]
@@ -35,6 +59,13 @@ model User {
   notifications    Notification[]
   uploadedDocs     Document[]
   importLogs       ImportLog[]
+  certifications   SellerCertification[]
+  checkIns         CheckIn[]
+  deliverables     Deliverable[]    @relation("SellerDeliverables")
+  adminProducts    ProductAdminAssignment[]
+  sellerGoals      SellerGoal[]     @relation("GoalSeller")
+  dayTasks         SellerDayTask[]  @relation("DayTaskSeller")
+  createdDayTasks  SellerDayTask[]  @relation("DayTaskCreator")
 }
 
 model Product {
@@ -46,10 +77,25 @@ model Product {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
 
+  // customerchi brand fields
+  slug                 String? // vaptfix.ai
+  tagline              String?
+  // hide regulator mandate block (true for grcmentor.ai)
+  hideRegulatorClauses Boolean  @default(false)
+  discoveryRateUsd     Float    @default(40)
+  demoRateUsd          Float    @default(120)
+  signupRateUsd        Float    @default(150)
+  adoptionRateUsd      Float    @default(60)
+  renewalRateUsd       Float    @default(100)
+
   leads        Lead[]
   resources    SalesResource[]
   targets      RevenueTarget[]
   clients      Client[]
+  certifications SellerCertification[]
+  adminAssignments ProductAdminAssignment[]
+  campaigns    Campaign[]
+  trainingModules TrainingModule[]
 }
 
 model Organization {
@@ -213,6 +259,17 @@ model Lead {
   // Follow-up 1 | Follow-up 2 | Meeting | Demo
   nextPhase        String?
 
+  // customerchi 4-step cycle: 1_prospecting | 2_discovery | 3_demo | 4_proposal
+  cycleStep        String    @default("1_prospecting")
+  // Prospect | Client
+  workList         String    @default("Prospect")
+  // Onboarding | Active | Adoption | Renewal
+  clientLifecycle  String?
+  researchSummary  String?
+  whyTheyNeedIt    String?
+  regulatorMandate String?
+  complianceReq    String?
+
   outreachDate     DateTime?
   outreachChannel  String?
   outreachStatus   String?
@@ -288,12 +345,14 @@ model Meeting {
   ownerId         String?   @db.ObjectId
   meetingType     String?
   scheduledAt     DateTime?
+  durationMin     Int?      @default(30)
   participants    String?
   status          String    @default("Scheduled")
   outcome         String?
   notes           String?
   nextAction      String?
-  teamsMeetingUrl String?
+  teamsMeetingUrl String? // join URL (Zoom or Teams)
+  zoomMeetingId   String?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -308,13 +367,15 @@ model Demo {
   ownerId               String?   @db.ObjectId
   demoCode              String?
   scheduledAt           DateTime?
+  durationMin           Int?      @default(45)
   participants          String?
   status                String    @default("Scheduled")
   feedback              String?
   interestLevel         String?
   requirementsIdentified String?
   nextAction            String?
-  teamsMeetingUrl       String?
+  teamsMeetingUrl       String? // join URL (Zoom or Teams)
+  zoomMeetingId         String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 
@@ -555,4 +616,204 @@ model ResearchJob {
   createdAt      DateTime  @default(now())
   @@index([organizationId])
   @@index([status])
+}
+
+/** Seller certified (or in training) for a product — customerchi */
+model SellerCertification {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
+  user          User     @relation(fields: [userId], references: [id])
+  productId     String   @db.ObjectId
+  product       Product  @relation(fields: [productId], references: [id])
+  // in_training | certified | locked
+  status        String   @default("in_training")
+  modulesDone   Int      @default(0)
+  quizScore     Int?
+  certifiedAt   DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@unique([userId, productId])
+  @@index([userId])
+  @@index([productId])
+}
+
+model TrainingModule {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId   String   @db.ObjectId
+  product     Product  @relation(fields: [productId], references: [id])
+  // 1 basics | 2 who_buys | 3 pitch | 4 demo | 5 objections | 6 quiz
+  order       Int
+  slug        String
+  title       String
+  bodyMarkdown String?
+  quizJson    String? // JSON questions for module 6
+  createdAt   DateTime @default(now())
+  @@index([productId])
+}
+
+model CheckIn {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId      String   @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id])
+  day         String // YYYY-MM-DD local
+  checkedInAt DateTime @default(now())
+  checkedOutAt DateTime?
+  hoursWorked Float?
+  notes       String?
+  @@unique([userId, day])
+  @@index([userId])
+}
+
+/** Paid seller deliverable — discovery / demo / signup / adoption / renewal */
+model Deliverable {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  sellerId      String   @db.ObjectId
+  seller        User     @relation("SellerDeliverables", fields: [sellerId], references: [id])
+  productId     String   @db.ObjectId
+  leadId        String?  @db.ObjectId
+  // discovery_call | demo | signup | adoption | renewal | new_product
+  type          String
+  amountUsd     Float
+  // in_review | approved | rejected | on_hold_kyu | paid
+  status        String   @default("in_review")
+  evidenceUrl   String?
+  adminNote     String?
+  decidedById   String?  @db.ObjectId
+  decidedAt     DateTime?
+  paidAt        DateTime?
+  payoutBatchId String?  @db.ObjectId
+  payoutRef     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  @@index([sellerId])
+  @@index([productId])
+  @@index([status])
+  @@index([payoutBatchId])
+}
+
+/** Weekly (or ad-hoc) seller payout batch */
+model PayoutBatch {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  label        String
+  // draft | processing | paid | failed
+  status       String   @default("draft")
+  // stripe | wise | manual
+  provider     String?
+  providerRef  String?
+  totalUsd     Float    @default(0)
+  sellerCount  Int      @default(0)
+  createdById  String?  @db.ObjectId
+  errorDetail  String?
+  paidAt       DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([status])
+}
+
+/** Admin-set seller goals (daily/weekly) */
+model SellerGoal {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId String?  @db.ObjectId
+  // null = all sellers (product/global); set = one seller
+  sellerId  String?  @db.ObjectId
+  seller    User?    @relation("GoalSeller", fields: [sellerId], references: [id])
+  name      String
+  // linkedin_pages | discovery_calls | demos | signups | prospects_worked
+  metric    String
+  target    Int
+  // day | week
+  period    String   @default("week")
+  isActive  Boolean  @default(true)
+  createdById String? @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([productId])
+  @@index([sellerId])
+  @@index([isActive])
+  @@index([period])
+}
+
+/** Explicit tasks an admin assigns to a seller for a calendar day. */
+model SellerDayTask {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  sellerId    String   @db.ObjectId
+  seller      User     @relation("DayTaskSeller", fields: [sellerId], references: [id])
+  day         String // YYYY-MM-DD
+  title       String
+  // 1_prospecting | 2_discovery | 3_demo | 4_proposal | custom
+  step        String?
+  // optional auto-progress metric (same keys as SellerGoal)
+  metric      String?
+  target      Int      @default(1)
+  leadId      String?  @db.ObjectId
+  productId   String?  @db.ObjectId
+  // open | done | cancelled
+  status      String   @default("open")
+  notes       String?
+  sortOrder   Int      @default(0)
+  createdById String   @db.ObjectId
+  createdBy   User     @relation("DayTaskCreator", fields: [createdById], references: [id])
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([sellerId, day])
+  @@index([day])
+  @@index([status])
+}
+
+model ProductAdminAssignment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id])
+  productId String   @db.ObjectId
+  product   Product  @relation(fields: [productId], references: [id])
+  // lead | backup
+  coverage  String   @default("lead")
+  createdAt DateTime @default(now())
+  @@unique([userId, productId])
+  @@index([productId])
+}
+
+model Campaign {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId   String   @db.ObjectId
+  product     Product  @relation(fields: [productId], references: [id])
+  name        String
+  status      String   @default("Active") // Active | Paused | Done
+  goalJson    String? // daily/weekly targets JSON
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@index([productId])
+}
+
+model SocialEngager {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId   String   @db.ObjectId
+  platform    String // linkedin | x | instagram | facebook
+  authorName  String?
+  authorHandle String?
+  commentText String?
+  isDemoRequest Boolean @default(false)
+  // new | assigned | added_to_work | dismissed
+  status      String   @default("new")
+  assignedSellerId String? @db.ObjectId
+  leadId      String?  @db.ObjectId
+  postedAt    DateTime?
+  createdAt   DateTime @default(now())
+  @@index([productId])
+  @@index([status])
+}
+
+model AuditLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorId   String?  @db.ObjectId
+  action    String
+  entityType String?
+  entityId  String?
+  detail    String?
+  createdAt DateTime @default(now())
+  @@index([actorId])
+  @@index([createdAt])
 }

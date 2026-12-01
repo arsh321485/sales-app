@@ -1,28 +1,22 @@
-import { Source_Serif_4, DM_Sans } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
 import type { Metadata } from "next";
 
-const display = Source_Serif_4({
-  subsets: ["latin"],
-  variable: "--font-display",
-  weight: ["500", "600", "700"],
-});
-
-const sans = DM_Sans({
+const archivo = Archivo({
   subsets: ["latin"],
   variable: "--font-sans",
   weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {
-  title: "Pipeline OS — Sales & Growth Tracking",
+  title: "customerchi.com",
   description:
-    "Eight-phase sales pipeline with meeting/demo calendar and in-app document library",
+    "Train, check in, sell through four steps, and get paid — customerchi seller platform",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} h-full`}>
+    <html lang="en" className={`${archivo.variable} h-full`}>
       <body className="min-h-full font-[family-name:var(--font-sans)] antialiased">
         {children}
       </body>

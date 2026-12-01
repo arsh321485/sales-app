@@ -1,11 +1,11 @@
 import { prisma } from "@/lib/db";
-import { PageHeader } from "@/components/ui";
 import { requireManager } from "@/lib/auth";
 import { AdminSettings } from "@/components/admin-settings";
+import { AdminShell } from "@/components/chi/admin-shell";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminUsersPage() {
   const me = await requireManager();
 
   const [users, products, resources, teams] = await Promise.all([
@@ -19,11 +19,11 @@ export default async function AdminPage() {
   ]);
 
   return (
-    <div>
-      <PageHeader
-        title="Settings"
-        description="Users, products (Lead ID prefixes), SharePoint sales resources, and teams. No sample/seed leads — start empty and build real data."
-      />
+    <AdminShell eyebrow="Admin · Users & products" title="Users and products">
+      <p className="text-[15px] text-[#5C5557]">
+        Create sellers and product admins, manage Lead ID prefixes, SharePoint
+        resources, and teams.
+      </p>
       <AdminSettings
         currentUserId={me.id}
         teams={teams.map((t) => ({ id: t.id, name: t.name, code: t.code }))}
@@ -54,6 +54,6 @@ export default async function AdminPage() {
           isActive: r.isActive,
         }))}
       />
-    </div>
+    </AdminShell>
   );
 }

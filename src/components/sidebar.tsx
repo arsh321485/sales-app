@@ -65,7 +65,7 @@ export function Sidebar({ user }: { user: NavUser }) {
       ? [
           { href: "/dashboard", label: "Dashboard", icon: BarChart3 },
           { href: "/revenue", label: "Revenue targets", icon: Banknote },
-          { href: "/admin", label: "Settings", icon: Settings },
+          { href: "/admin/users", label: "Settings", icon: Settings },
         ]
       : []),
   ];
