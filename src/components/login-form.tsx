@@ -30,7 +30,14 @@ export function LoginForm() {
       setBusy(false);
       return;
     }
-    router.replace("/");
+    const role = String(data.role ?? "");
+    const next =
+      role === "SuperAdmin"
+        ? "/super"
+        : role === "ProductAdmin" || role === "SalesManager"
+          ? "/admin/overview"
+          : "/check-in";
+    router.replace(next);
     router.refresh();
   }
 
@@ -91,8 +98,23 @@ export function LoginForm() {
             </button>
           </p>
           <p className="mt-6 border-t border-[#F0E8EA] pt-5 text-sm text-[#5C5557]">
-            After signing in you check in to start your working time.
+            Sellers go to check-in. Product admins open Overview. Super admins open
+            Super.
           </p>
+          <ul className="mt-3 space-y-1 text-sm text-[#5C5557]">
+            <li>
+              Super admin:{" "}
+              <Link href="/super" className="font-semibold text-[var(--blue)]">
+                /super
+              </Link>
+            </li>
+            <li>
+              Product admin:{" "}
+              <Link href="/admin/overview" className="font-semibold text-[var(--blue)]">
+                /admin/overview
+              </Link>
+            </li>
+          </ul>
         </div>
       </main>
     </div>

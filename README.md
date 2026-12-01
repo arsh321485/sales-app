@@ -233,11 +233,18 @@ node scripts/seed-demo-prospects.mjs seller@company.com
 node scripts/backfill-training-content.mjs
 ```
 
-| Role | Email | Password | Opens |
+| Role | Email | Password | URL (after your Vercel domain) |
 |---|---|---|---|
-| **Super Admin** | `admin@company.com` | `Admin@12345` | `/super` |
-| **Product Admin** | `productadmin@company.com` | `Admin@12345` | `/admin/overview` |
-| **Seller** | `seller@company.com` | `Seller@12345` | check-in → `/today` (certified on vaptfix.ai + demo prospects) |
+| **Super Admin** | `admin@company.com` | `Admin@12345` | `/login` → `/super` |
+| **Product Admin** | `productadmin@company.com` | `Admin@12345` | `/login` → `/admin/overview` |
+| **Seller** | `seller@company.com` | `Seller@12345` | `/login` → `/check-in` → `/today` |
+
+Direct links (replace with your host):
+
+- Super: `https://YOUR-APP.vercel.app/super`
+- Product admin: `https://YOUR-APP.vercel.app/admin/overview`
+- Seller: `https://YOUR-APP.vercel.app/login` then use seller account  
+- Sign-in page: `https://YOUR-APP.vercel.app/login`
 
 **Not wired yet:** Social page ingest (LinkedIn/X/etc.). Slack optional. KYU can stay manual.
 
