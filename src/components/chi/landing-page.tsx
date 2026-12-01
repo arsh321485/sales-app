@@ -235,7 +235,7 @@ function money(n: number) {
 export function LandingPage() {
   const [aud, setAud] = useState<"biz" | "seller">("biz");
   const [step, setStep] = useState(0);
-  const [cnt, setCnt] = useState(EST.map((e) => e.def));
+  const [cnt, setCnt] = useState<number[]>(EST.map((e) => e.def));
   const [faqAud, setFaqAud] = useState<"biz" | "seller">("biz");
   const [faqOpen, setFaqOpen] = useState(0);
   const [form, setForm] = useState({
