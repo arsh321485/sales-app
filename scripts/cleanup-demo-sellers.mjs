@@ -10,6 +10,9 @@ const DEMO_EMAILS = new Set([
   "seller@company.com",
   "seller@example.com",
   "demo@company.com",
+  "arshmittal740@gmail.com",
+  "arsh.mttal@secureitlabservices.com",
+  "asha234@gmail.com",
 ]);
 
 function isDemoSeller(user) {
@@ -18,6 +21,7 @@ function isDemoSeller(user) {
   if (email.includes("e2e.") && email.endsWith("@example.com")) return true;
   if (email.endsWith("@example.com") && user.role === "Seller") return true;
   if (user.name === "Demo Seller") return true;
+  if ((user.name || "").toLowerCase() === "arsh") return true;
   return false;
 }
 
