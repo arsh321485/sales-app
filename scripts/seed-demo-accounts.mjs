@@ -20,12 +20,6 @@ const ACCOUNTS = [
     name: "Product Admin",
     role: "ProductAdmin",
   },
-  {
-    email: "seller@company.com",
-    password: "Seller@12345",
-    name: "Demo Seller",
-    role: "Seller",
-  },
 ];
 
 async function ensureTraining(product) {
@@ -144,32 +138,7 @@ async function main() {
       });
     }
     console.log(`Product admin assigned to ${products.length} product(s)`);
-
-    // Clean seller: certified on VF only, ready to check in
-    const modules = await prisma.trainingModule.count({ where: { productId: vf.id } });
-    await prisma.sellerCertification.upsert({
-      where: {
-        userId_productId: {
-          userId: users.Seller.id,
-          productId: vf.id,
-        },
-      },
-      create: {
-        userId: users.Seller.id,
-        productId: vf.id,
-        status: "certified",
-        modulesDone: modules,
-        quizScore: 5,
-        certifiedAt: new Date(),
-      },
-      update: {
-        status: "certified",
-        modulesDone: modules,
-        quizScore: 5,
-        certifiedAt: new Date(),
-      },
-    });
-    console.log(`Seller certified on ${vf.slug || vf.name} (${vf.code})`);
+    console.log("Sellers are not seeded — they create accounts at /signup");
   }
 
   console.log("\n--- Demo logins ---");

@@ -225,26 +225,27 @@ npm run dev
 
 ### Demo logins (local / handoff)
 
-Reset anytime with:
+Reset admin accounts anytime with:
 
 ```bash
 node scripts/seed-demo-accounts.mjs
-node scripts/seed-demo-prospects.mjs seller@company.com
 node scripts/backfill-training-content.mjs
+# optional: remove old demo sellers
+node scripts/cleanup-demo-sellers.mjs
 ```
 
 | Role | Email | Password | URL (after your Vercel domain) |
 |---|---|---|---|
 | **Super Admin** | `admin@company.com` | `Admin@12345` | `/login` → `/super` |
 | **Product Admin** | `productadmin@company.com` | `Admin@12345` | `/login` → `/admin/overview` |
-| **Seller** | `seller@company.com` | `Seller@12345` | `/login` → `/check-in` → `/today` |
+| **Seller** | *(no demo account)* | — | `/signup` → verify → products → train → check-in |
 
 Direct links (replace with your host):
 
 - Super: `https://YOUR-APP.vercel.app/super`
 - Product admin: `https://YOUR-APP.vercel.app/admin/overview`
-- Seller: `https://YOUR-APP.vercel.app/login` then use seller account  
-- Sign-in page: `https://YOUR-APP.vercel.app/login`
+- New seller: `https://YOUR-APP.vercel.app/signup`
+- Sign-in: `https://YOUR-APP.vercel.app/login`
 
 **Not wired yet:** Social page ingest (LinkedIn/X/etc.). Slack optional. KYU can stay manual.
 
