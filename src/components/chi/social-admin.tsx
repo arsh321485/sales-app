@@ -86,15 +86,17 @@ export function SocialAdmin({
       <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
         <h2 className="text-lg font-bold">Buffer</h2>
         <p className="mt-1 text-sm text-[#5C5557]">
-          Easy path: connect Buffer for brand channels + post metrics. Individual
-          commenters are not in Buffer&apos;s API — add them here or via Zapier →{" "}
-          <code className="text-xs">/api/integrations/buffer/ingest</code>.
+          Free Buffer = one key per login. Put LinkedIn account key in{" "}
+          <code className="text-xs">BUFFER_API_KEY</code> and Pinterest/X key in{" "}
+          <code className="text-xs">BUFFER_API_KEY_2</code>. Sync pulls channels +
+          recent posts (comments / reactions / impressions when Buffer provides
+          them). Individual people still need Add engager or Zapier.
         </p>
         <p className="mt-2 text-sm">
           Status:{" "}
-          <strong>{bufferConfigured ? "API key set" : "Not configured"}</strong>
+          <strong>{bufferConfigured ? "API key(s) set" : "Not configured"}</strong>
           {!bufferConfigured
-            ? " — set BUFFER_API_KEY (Buffer → Settings → API)"
+            ? " — set BUFFER_API_KEY / BUFFER_API_KEY_2"
             : null}
         </p>
         <button

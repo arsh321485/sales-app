@@ -3,7 +3,7 @@ import { zoomConfigured } from "./zoom";
 import { slackConfigured } from "./slack";
 import { kyuConfigured, kyuProvider } from "./kyu";
 import { payoutProvider, payoutsConfigured } from "./payouts";
-import { bufferConfigured, bufferOrganizationId } from "./buffer";
+import { bufferApiKeys, bufferConfigured } from "./buffer";
 
 export function integrationsStatus() {
   return {
@@ -22,8 +22,8 @@ export function integrationsStatus() {
     buffer: {
       configured: bufferConfigured(),
       detail: bufferConfigured()
-        ? `Org ${bufferOrganizationId() || "auto"} · sync from Admin → Social`
-        : "Set BUFFER_API_KEY (Buffer → Settings → API)",
+        ? `${bufferApiKeys().length} account key(s) · sync from Admin → Social`
+        : "Set BUFFER_API_KEY (+ BUFFER_API_KEY_2 for LinkedIn account, etc.)",
     },
     slack: {
       configured: slackConfigured(),
