@@ -86,11 +86,13 @@ export function SocialAdmin({
       <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
         <h2 className="text-lg font-bold">Buffer</h2>
         <p className="mt-1 text-sm text-[#5C5557]">
-          Free Buffer = one key per login. Put LinkedIn account key in{" "}
-          <code className="text-xs">BUFFER_API_KEY</code> and Pinterest/X key in{" "}
-          <code className="text-xs">BUFFER_API_KEY_2</code>. Sync pulls channels +
-          recent posts (comments / reactions / impressions when Buffer provides
-          them). Individual people still need Add engager or Zapier.
+          Free Buffer = 3 platforms per login, so each product often needs{" "}
+          <strong>2 keys</strong> (e.g. LinkedIn/FB/IG + X/Pinterest). For 3
+          products that is 6 keys — use{" "}
+          <code className="text-xs">BUFFER_API_KEY_VF</code>,{" "}
+          <code className="text-xs">BUFFER_API_KEY_VF_2</code>,{" "}
+          <code className="text-xs">BUFFER_API_KEY_GM</code>, … Sync pulls all
+          accounts. Sellers still need Add engager for real people.
         </p>
         <p className="mt-2 text-sm">
           Status:{" "}

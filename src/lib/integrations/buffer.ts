@@ -1,32 +1,88 @@
 /**
- * Buffer GraphQL API — posts, channels, orgs.
- * Supports multiple free Buffer accounts via BUFFER_API_KEY + BUFFER_API_KEY_2…
- * Note: Buffer does not expose individual commenter identities via API.
- * Docs: https://developers.buffer.com/
+ * Buffer GraphQL API — multi-account (free plan: 3 channels per Buffer login).
+ *
+ * Env patterns (any can be combined):
+ *   BUFFER_API_KEY=...
+ *   BUFFER_API_KEY_2=...
+ *   BUFFER_API_KEY_VF=...          # key tied to product code VF
+ *   BUFFER_API_KEY_VF_2=...
+ *   BUFFER_API_KEYS=VF:key1,VF:key2,GM:key3,GM:key4
+ *
+ * Channel override: BUFFER_CHANNEL_<channelId>=VF
  */
 
 const BUFFER_URL = "https://api.buffer.com";
 
-/** All configured Buffer API keys (primary + _2, _3… or comma-separated). */
-export function bufferApiKeys(): string[] {
-  const fromList = (process.env.BUFFER_API_KEYS || "")
-    .split(",")
-    .map((k) => k.trim())
-    .filter(Boolean);
-  if (fromList.length) return [...new Set(fromList)];
+export type BufferKeyEntry = {
+  apiKey: string;
+  /** Product code hint (VF, GM, …) when key is product-scoped */
+  productCode: string | null;
+  label: string;
+};
 
-  const keys: string[] = [];
-  const primary = process.env.BUFFER_API_KEY?.trim();
-  if (primary) keys.push(primary);
-  for (let i = 2; i <= 8; i++) {
-    const k = process.env[`BUFFER_API_KEY_${i}`]?.trim();
-    if (k) keys.push(k);
+/** All Buffer keys with optional product binding. */
+export function bufferKeyEntries(): BufferKeyEntry[] {
+  const out: BufferKeyEntry[] = [];
+  const seen = new Set<string>();
+
+  function add(apiKey: string, productCode: string | null, label: string) {
+    const key = apiKey.trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    out.push({
+      apiKey: key,
+      productCode: productCode ? productCode.toUpperCase() : null,
+      label,
+    });
   }
-  return [...new Set(keys)];
+
+  // BUFFER_API_KEYS=VF:key1,VF:key2,GM:key3
+  const packed = process.env.BUFFER_API_KEYS?.trim();
+  if (packed) {
+    packed.split(",").forEach((part, i) => {
+      const raw = part.trim();
+      if (!raw) return;
+      const colon = raw.indexOf(":");
+      if (colon > 0 && colon < 8) {
+        const code = raw.slice(0, colon).trim();
+        const key = raw.slice(colon + 1).trim();
+        if (/^[A-Za-z0-9]{1,8}$/.test(code) && key) {
+          add(key, code, `${code}-${i + 1}`);
+          return;
+        }
+      }
+      add(raw, null, `key-${i + 1}`);
+    });
+  }
+
+  // BUFFER_API_KEY + BUFFER_API_KEY_2 …
+  const primary = process.env.BUFFER_API_KEY?.trim();
+  if (primary) add(primary, process.env.BUFFER_DEFAULT_PRODUCT_CODE?.trim() || null, "account-1");
+  for (let i = 2; i <= 12; i++) {
+    const k = process.env[`BUFFER_API_KEY_${i}`]?.trim();
+    if (k) add(k, null, `account-${i}`);
+  }
+
+  // BUFFER_API_KEY_VF, BUFFER_API_KEY_VF_2, BUFFER_API_KEY_GM, …
+  for (const [envKey, value] of Object.entries(process.env)) {
+    const m = /^BUFFER_API_KEY_([A-Z0-9]+)(?:_(\d+))?$/i.exec(envKey);
+    if (!m || !value?.trim()) continue;
+    const code = m[1].toUpperCase();
+    // skip numeric-only suffixes already handled as BUFFER_API_KEY_2
+    if (/^\d+$/.test(code)) continue;
+    const n = m[2] || "1";
+    add(value.trim(), code, `${code}-${n}`);
+  }
+
+  return out;
+}
+
+export function bufferApiKeys(): string[] {
+  return bufferKeyEntries().map((e) => e.apiKey);
 }
 
 export function bufferConfigured() {
-  return bufferApiKeys().length > 0;
+  return bufferKeyEntries().length > 0;
 }
 
 export function bufferOrganizationId() {
@@ -190,8 +246,12 @@ export function mapBufferServiceToPlatform(service?: string | null): string {
   return service?.toLowerCase() || "buffer";
 }
 
-export function productCodeForBufferChannel(channelId: string): string | null {
+export function productCodeForBufferChannel(
+  channelId: string,
+  keyProductCode?: string | null,
+): string | null {
   const specific = process.env[`BUFFER_CHANNEL_${channelId}`]?.trim();
-  if (specific) return specific;
-  return process.env.BUFFER_DEFAULT_PRODUCT_CODE?.trim() || null;
+  if (specific) return specific.toUpperCase();
+  if (keyProductCode) return keyProductCode.toUpperCase();
+  return process.env.BUFFER_DEFAULT_PRODUCT_CODE?.trim()?.toUpperCase() || null;
 }

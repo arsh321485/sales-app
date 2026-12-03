@@ -3,9 +3,9 @@ import { prisma } from "@/lib/db";
 import { getSessionUser, isManagerRole } from "@/lib/auth";
 import {
   bufferAccountOrgs,
-  bufferApiKeys,
   bufferChannels,
   bufferConfigured,
+  bufferKeyEntries,
   bufferOrganizationId,
   bufferSentPosts,
   mapBufferServiceToPlatform,
@@ -13,18 +13,21 @@ import {
 } from "@/lib/integrations/buffer";
 
 /**
- * Pull Buffer channels/posts from every configured API key
- * (supports multiple free Buffer accounts).
+ * Sync every configured Buffer account (e.g. 6 free logins = 6 keys).
+ * Product mapping: key-scoped code (BUFFER_API_KEY_VF) or BUFFER_CHANNEL_<id>.
  */
 export async function POST() {
   const user = await getSessionUser();
   if (!user || !isManagerRole(user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  const keys = bufferApiKeys();
-  if (!keys.length) {
+  const entries = bufferKeyEntries();
+  if (!entries.length) {
     return NextResponse.json(
-      { error: "Set BUFFER_API_KEY (and BUFFER_API_KEY_2 for a second account)" },
+      {
+        error:
+          "Set Buffer keys, e.g. BUFFER_API_KEY_VF + BUFFER_API_KEY_VF_2 (one key per free Buffer login)",
+      },
       { status: 400 },
     );
   }
@@ -42,9 +45,8 @@ export async function POST() {
   const accountResults: Array<Record<string, unknown>> = [];
   const errors: string[] = [];
 
-  for (let i = 0; i < keys.length; i++) {
-    const apiKey = keys[i];
-    const label = i === 0 ? "account-1" : `account-${i + 1}`;
+  for (let i = 0; i < entries.length; i++) {
+    const { apiKey, productCode: keyProduct, label } = entries[i];
 
     let orgId = i === 0 ? bufferOrganizationId() : null;
     if (!orgId) {
@@ -100,9 +102,14 @@ export async function POST() {
       const reach = node.metrics?.reach ?? 0;
       const clicks = node.metrics?.clicks ?? 0;
 
-      if (postsPreview.length < 15) {
+      const resolvedCode =
+        productCodeForBufferChannel(node.channelId || "", keyProduct) ||
+        products[0]?.code;
+
+      if (postsPreview.length < 20) {
         postsPreview.push({
           account: label,
+          productCode: resolvedCode,
           id: node.id,
           text: node.text,
           sentAt: node.sentAt,
@@ -118,11 +125,9 @@ export async function POST() {
       }
 
       if (comments > 0 || reactions > 5) {
-        const code =
-          productCodeForBufferChannel(node.channelId || "") ||
-          process.env.BUFFER_DEFAULT_PRODUCT_CODE?.trim() ||
-          products[0]?.code;
-        const product = code ? byCode.get(code.toUpperCase()) : products[0];
+        const product = resolvedCode
+          ? byCode.get(resolvedCode.toUpperCase())
+          : products[0];
         if (!product) continue;
 
         const externalId = `buffer_post_${node.id}`;
@@ -138,7 +143,7 @@ export async function POST() {
             authorName: ch?.name || "Buffer post",
             authorHandle: null,
             commentText: [
-              `Buffer (${platform}) · ${comments} comments · ${reactions} reactions` +
+              `Buffer (${platform} · ${product.code}) · ${comments} comments · ${reactions} reactions` +
                 (impressions ? ` · ${impressions} impressions` : "") +
                 (reach ? ` · ${reach} reach` : "") +
                 (clicks ? ` · ${clicks} clicks` : "") +
@@ -162,6 +167,7 @@ export async function POST() {
 
     accountResults.push({
       account: label,
+      productCode: keyProduct,
       organizationId: orgId,
       channels: channelCount,
       posts: postCount,
@@ -170,6 +176,7 @@ export async function POST() {
         id: e.node.id,
         name: e.node.name,
         service: e.node.service || e.node.type,
+        mapWith: `BUFFER_CHANNEL_${e.node.id}=${keyProduct || "VF"}`,
       })),
     });
   }
@@ -198,9 +205,13 @@ export async function GET() {
   if (!user || !isManagerRole(user.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const entries = bufferKeyEntries();
   return NextResponse.json({
     configured: bufferConfigured(),
-    keys: bufferApiKeys().length,
-    organizationId: bufferOrganizationId(),
+    keys: entries.length,
+    accounts: entries.map((e) => ({
+      label: e.label,
+      productCode: e.productCode,
+    })),
   });
 }
