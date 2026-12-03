@@ -38,6 +38,11 @@ export default async function SuperAdminHomePage() {
       label: "Day plans",
       desc: "Assign today’s tasks to a specific seller",
     },
+    {
+      href: "/admin/social",
+      label: "Social / Buffer",
+      desc: "Sync Buffer posts and add engagers for sellers",
+    },
     { href: "/admin/goals", label: "Goals", desc: "Daily and weekly seller targets" },
     { href: "/admin/campaigns", label: "Campaigns", desc: "Product follow-up campaigns" },
     {

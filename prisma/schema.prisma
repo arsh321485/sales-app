@@ -791,7 +791,7 @@ model Campaign {
 model SocialEngager {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   productId   String   @db.ObjectId
-  platform    String // linkedin | x | instagram | facebook
+  platform    String // linkedin | x | instagram | facebook | buffer
   authorName  String?
   authorHandle String?
   commentText String?
@@ -800,10 +800,14 @@ model SocialEngager {
   status      String   @default("new")
   assignedSellerId String? @db.ObjectId
   leadId      String?  @db.ObjectId
+  // Buffer post / Zapier event id for dedupe
+  externalId  String?
+  source      String?  @default("manual") // manual | buffer | zapier | webhook
   postedAt    DateTime?
   createdAt   DateTime @default(now())
   @@index([productId])
   @@index([status])
+  @@index([externalId])
 }
 
 model AuditLog {

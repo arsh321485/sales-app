@@ -52,7 +52,8 @@ export default async function SellerSocialPage() {
         ))}
         {engagers.length === 0 ? (
           <li className="chi-card p-6 text-sm text-[var(--muted)]">
-            No social leads yet. Super admin connects brand accounts under Social media.
+            No social leads yet. Product admin adds engagers under Admin → Social
+            (Buffer sync or manual / Zapier).
           </li>
         ) : null}
       </ul>

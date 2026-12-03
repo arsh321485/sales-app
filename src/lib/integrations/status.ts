@@ -3,6 +3,7 @@ import { zoomConfigured } from "./zoom";
 import { slackConfigured } from "./slack";
 import { kyuConfigured, kyuProvider } from "./kyu";
 import { payoutProvider, payoutsConfigured } from "./payouts";
+import { bufferConfigured, bufferOrganizationId } from "./buffer";
 
 export function integrationsStatus() {
   return {
@@ -17,6 +18,12 @@ export function integrationsStatus() {
       detail: zoomConfigured()
         ? "Server-to-Server OAuth ready"
         : "Set ZOOM_ACCOUNT_ID, ZOOM_CLIENT_ID, ZOOM_CLIENT_SECRET",
+    },
+    buffer: {
+      configured: bufferConfigured(),
+      detail: bufferConfigured()
+        ? `Org ${bufferOrganizationId() || "auto"} · sync from Admin → Social`
+        : "Set BUFFER_API_KEY (Buffer → Settings → API)",
     },
     slack: {
       configured: slackConfigured(),

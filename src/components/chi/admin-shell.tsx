@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/admin/tasks", label: "Day plans" },
   { href: "/admin/goals", label: "Goals" },
   { href: "/admin/campaigns", label: "Campaigns" },
+  { href: "/admin/social", label: "Social" },
   { href: "/admin/users", label: "Users" },
   { href: "/admin/kyu", label: "Know your user" },
   { href: "/admin/payouts", label: "Payouts" },
