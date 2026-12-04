@@ -11,7 +11,7 @@ export default async function AdminSocialPage() {
   const user = await requireManager();
   const productIds = await managerProductIds(user);
 
-  const [products, engagers] = await Promise.all([
+  const [products, engagers, bufferPosts] = await Promise.all([
     prisma.product.findMany({
       where: {
         isActive: true,
@@ -23,17 +23,30 @@ export default async function AdminSocialPage() {
     prisma.socialEngager.findMany({
       where: {
         status: { in: ["new", "assigned"] },
+        // Hide old Buffer metric stubs — people queue is for real engagers
+        NOT: { source: "buffer" },
         ...(productIds.length ? { productId: { in: productIds } } : {}),
       },
       orderBy: [{ isDemoRequest: "desc" }, { createdAt: "desc" }],
       take: 80,
+    }),
+    prisma.bufferPost.findMany({
+      where: productIds.length
+        ? {
+            OR: [
+              { productId: { in: productIds } },
+              { productId: null },
+            ],
+          }
+        : { id: "none" },
+      orderBy: [{ sentAt: "desc" }, { syncedAt: "desc" }],
+      take: 200,
     }),
   ]);
 
   const productName = new Map(
     products.map((p) => [p.id, p.slug || p.name]),
   );
-  // Include names for engagers whose product is still in DB
   const missingIds = [
     ...new Set(
       engagers
@@ -52,8 +65,8 @@ export default async function AdminSocialPage() {
   return (
     <AdminShell eyebrow="Admin · Social" title="Social & Buffer">
       <p className="text-[15px] text-[#5C5557]">
-        Buffer for brand channels and post activity. Add engagers so sellers see
-        them on Social and can Add to Work.
+        See every Buffer post with comments, likes, and stats. Add engagers so
+        sellers can Add to Work.
       </p>
       <SocialAdmin
         bufferConfigured={bufferConfigured()}
@@ -61,6 +74,23 @@ export default async function AdminSocialPage() {
           id: p.id,
           name: p.slug || p.name,
           code: p.code,
+        }))}
+        bufferPosts={bufferPosts.map((p) => ({
+          id: p.id,
+          platform: p.platform,
+          channelName: p.channelName,
+          productCode: p.productCode,
+          text: p.text,
+          externalLink: p.externalLink,
+          sentAt: p.sentAt?.toISOString() ?? null,
+          comments: p.comments,
+          reactions: p.reactions,
+          impressions: p.impressions,
+          reach: p.reach,
+          clicks: p.clicks,
+          shares: p.shares,
+          reposts: p.reposts,
+          accountLabel: p.accountLabel,
         }))}
         engagers={engagers.map((e) => ({
           id: e.id,

@@ -3,17 +3,19 @@ import { prisma } from "@/lib/db";
 import { getSessionUser, isManagerRole } from "@/lib/auth";
 import {
   bufferAccountOrgs,
+  bufferAllSentPosts,
   bufferChannels,
   bufferConfigured,
   bufferKeyEntries,
+  bufferMetricValue,
   bufferOrganizationId,
-  bufferSentPosts,
   mapBufferServiceToPlatform,
   productCodeForBufferChannel,
+  type BufferPostMetric,
 } from "@/lib/integrations/buffer";
 
 /**
- * Sync every configured Buffer account (e.g. 6 free logins = 6 keys).
+ * Sync every configured Buffer account into BufferPost rows (full metrics).
  * Product mapping: key-scoped code (BUFFER_API_KEY_VF) or BUFFER_CHANNEL_<id>.
  */
 export async function POST() {
@@ -40,8 +42,7 @@ export async function POST() {
 
   let totalChannels = 0;
   let totalPosts = 0;
-  let seeded = 0;
-  const postsPreview: Array<Record<string, unknown>> = [];
+  let upserted = 0;
   const accountResults: Array<Record<string, unknown>> = [];
   const errors: string[] = [];
 
@@ -64,7 +65,7 @@ export async function POST() {
 
     const [channelsRes, postsRes] = await Promise.all([
       bufferChannels(apiKey, orgId),
-      bufferSentPosts(apiKey, orgId, 25),
+      bufferAllSentPosts(apiKey, orgId, 50, 4),
     ]);
 
     if (!channelsRes.ok) {
@@ -76,93 +77,95 @@ export async function POST() {
       continue;
     }
 
-    const channelCount = channelsRes.data.channels.edges.length;
-    const postCount = postsRes.data.posts.edges.length;
+    const channels = channelsRes.data.channels;
+    const channelCount = channels.length;
+    const postCount = postsRes.nodes.length;
     totalChannels += channelCount;
     totalPosts += postCount;
 
     const channelMap = new Map(
-      channelsRes.data.channels.edges.map((e) => [
-        e.node.id,
+      channels.map((ch) => [
+        ch.id,
         {
-          service: e.node.service || e.node.type || "buffer",
-          name: e.node.name || e.node.id,
+          service: ch.service || "buffer",
+          name: ch.displayName || ch.name || ch.id,
         },
       ]),
     );
 
-    let accountSeeded = 0;
-    for (const edge of postsRes.data.posts.edges) {
-      const node = edge.node;
+    let accountUpserted = 0;
+    for (const node of postsRes.nodes) {
       const ch = channelMap.get(node.channelId || "");
       const platform = mapBufferServiceToPlatform(ch?.service);
-      const comments = node.metrics?.comments ?? 0;
-      const reactions = node.metrics?.reactions ?? 0;
-      const impressions = node.metrics?.impressions ?? 0;
-      const reach = node.metrics?.reach ?? 0;
-      const clicks = node.metrics?.clicks ?? 0;
+      const metrics = node.metrics as BufferPostMetric[] | null | undefined;
+      const comments = bufferMetricValue(metrics, "comments");
+      const reactions = bufferMetricValue(metrics, "reactions");
+      const impressions = bufferMetricValue(metrics, "impressions");
+      const reach = bufferMetricValue(metrics, "reach");
+      const clicks = bufferMetricValue(metrics, "clicks");
+      const shares = bufferMetricValue(metrics, "shares");
+      const reposts = bufferMetricValue(metrics, "reposts");
 
       const resolvedCode =
         productCodeForBufferChannel(node.channelId || "", keyProduct) ||
-        products[0]?.code;
+        products[0]?.code ||
+        null;
+      const product = resolvedCode
+        ? byCode.get(resolvedCode.toUpperCase())
+        : products[0];
 
-      if (postsPreview.length < 20) {
-        postsPreview.push({
-          account: label,
+      const sentAt = node.sentAt
+        ? new Date(node.sentAt)
+        : node.dueAt
+          ? new Date(node.dueAt)
+          : null;
+
+      await prisma.bufferPost.upsert({
+        where: { bufferPostId: node.id },
+        create: {
+          bufferPostId: node.id,
+          productId: product?.id ?? null,
           productCode: resolvedCode,
-          id: node.id,
-          text: node.text,
-          sentAt: node.sentAt,
-          channel: ch?.name ?? node.channelId,
+          accountLabel: label,
+          channelId: node.channelId || null,
+          channelName: ch?.name ?? null,
           platform,
+          text: node.text || null,
+          externalLink: node.externalLink || null,
+          sentAt,
           comments,
           reactions,
           impressions,
           reach,
           clicks,
-          link: node.externalLink,
-        });
-      }
-
-      if (comments > 0 || reactions > 5) {
-        const product = resolvedCode
-          ? byCode.get(resolvedCode.toUpperCase())
-          : products[0];
-        if (!product) continue;
-
-        const externalId = `buffer_post_${node.id}`;
-        const existing = await prisma.socialEngager.findFirst({
-          where: { externalId },
-        });
-        if (existing) continue;
-
-        await prisma.socialEngager.create({
-          data: {
-            productId: product.id,
-            platform,
-            authorName: ch?.name || "Buffer post",
-            authorHandle: null,
-            commentText: [
-              `Buffer (${platform} · ${product.code}) · ${comments} comments · ${reactions} reactions` +
-                (impressions ? ` · ${impressions} impressions` : "") +
-                (reach ? ` · ${reach} reach` : "") +
-                (clicks ? ` · ${clicks} clicks` : "") +
-                ".",
-              node.text ? `Post: ${node.text.slice(0, 280)}` : null,
-              "Open Buffer to see who engaged, then Add engager with their name.",
-            ]
-              .filter(Boolean)
-              .join("\n"),
-            isDemoRequest: false,
-            status: "new",
-            externalId,
-            source: "buffer",
-            postedAt: node.sentAt ? new Date(node.sentAt) : new Date(),
-          },
-        });
-        accountSeeded++;
-        seeded++;
-      }
+          shares,
+          reposts,
+          metricsJson: metrics?.length ? JSON.stringify(metrics) : null,
+          syncedAt: new Date(),
+        },
+        update: {
+          productId: product?.id ?? null,
+          productCode: resolvedCode,
+          accountLabel: label,
+          channelId: node.channelId || null,
+          channelName: ch?.name ?? null,
+          platform,
+          text: node.text || null,
+          externalLink: node.externalLink || null,
+          sentAt,
+          comments,
+          reactions,
+          impressions,
+          reach,
+          clicks,
+          shares,
+          reposts,
+          metricsJson: metrics?.length ? JSON.stringify(metrics) : null,
+          syncedAt: new Date(),
+        },
+      });
+      accountUpserted++;
+      upserted++;
     }
 
     accountResults.push({
@@ -171,12 +174,12 @@ export async function POST() {
       organizationId: orgId,
       channels: channelCount,
       posts: postCount,
-      engagersSeeded: accountSeeded,
-      channelsList: channelsRes.data.channels.edges.map((e) => ({
-        id: e.node.id,
-        name: e.node.name,
-        service: e.node.service || e.node.type,
-        mapWith: `BUFFER_CHANNEL_${e.node.id}=${keyProduct || "VF"}`,
+      upserted: accountUpserted,
+      channelsList: channels.map((ch) => ({
+        id: ch.id,
+        name: ch.displayName || ch.name,
+        service: ch.service,
+        mapWith: `BUFFER_CHANNEL_${ch.id}=${keyProduct || "VF"}`,
       })),
     });
   }
@@ -193,9 +196,8 @@ export async function POST() {
     accounts: accountResults.length,
     channels: totalChannels,
     posts: totalPosts,
-    engagersSeeded: seeded,
+    upserted,
     accountResults,
-    postsPreview,
     errors: errors.length ? errors : undefined,
   });
 }

@@ -142,31 +142,40 @@ export async function bufferAccountOrgs(apiKey: string) {
   );
 }
 
+export type BufferChannel = {
+  id: string;
+  name?: string | null;
+  displayName?: string | null;
+  service?: string | null;
+};
+
+export type BufferPostMetric = {
+  type: string;
+  value: number;
+};
+
+export type BufferPost = {
+  id: string;
+  text?: string | null;
+  status?: string | null;
+  sentAt?: string | null;
+  dueAt?: string | null;
+  channelId?: string | null;
+  externalLink?: string | null;
+  metrics?: BufferPostMetric[] | null;
+};
+
+/** Buffer returns channels as a plain list (not Relay edges). */
 export async function bufferChannels(apiKey: string, organizationId: string) {
-  return bufferGql<{
-    channels: {
-      edges: Array<{
-        node: {
-          id: string;
-          name?: string | null;
-          service?: string | null;
-          type?: string | null;
-        };
-      }>;
-    };
-  }>(
+  return bufferGql<{ channels: BufferChannel[] }>(
     apiKey,
     `
-    query Channels($orgId: ID!) {
-      channels(first: 50, input: { organizationId: $orgId }) {
-        edges {
-          node {
-            id
-            name
-            service
-            type
-          }
-        }
+    query Channels($orgId: OrganizationId!) {
+      channels(input: { organizationId: $orgId }) {
+        id
+        name
+        displayName
+        service
       }
     }
   `,
@@ -178,61 +187,88 @@ export async function bufferSentPosts(
   apiKey: string,
   organizationId: string,
   first = 20,
+  after?: string | null,
 ) {
   return bufferGql<{
     posts: {
-      edges: Array<{
-        node: {
-          id: string;
-          text?: string | null;
-          status?: string | null;
-          sentAt?: string | null;
-          channelId?: string | null;
-          externalLink?: string | null;
-          metrics?: {
-            comments?: number | null;
-            reactions?: number | null;
-            impressions?: number | null;
-            reach?: number | null;
-            clicks?: number | null;
-          } | null;
-        };
-      }>;
+      edges: Array<{ node: BufferPost; cursor?: string }>;
+      pageInfo: {
+        hasNextPage: boolean;
+        endCursor?: string | null;
+      };
     };
   }>(
     apiKey,
     `
-    query SentPosts($orgId: ID!, $first: Int!) {
+    query SentPosts($orgId: OrganizationId!, $first: Int!, $after: String) {
       posts(
         first: $first
+        after: $after
         input: {
           organizationId: $orgId
           filter: { status: [sent] }
-          sort: [{ field: sentAt, direction: desc }]
+          sort: [{ field: dueAt, direction: desc }]
         }
       ) {
         edges {
+          cursor
           node {
             id
             text
             status
             sentAt
+            dueAt
             channelId
             externalLink
             metrics {
-              comments
-              reactions
-              impressions
-              reach
-              clicks
+              type
+              value
             }
           }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
         }
       }
     }
   `,
-    { orgId: organizationId, first },
+    { orgId: organizationId, first, after: after || null },
   );
+}
+
+/** Page through sent posts (Buffer free orgs are small; cap pages for safety). */
+export async function bufferAllSentPosts(
+  apiKey: string,
+  organizationId: string,
+  pageSize = 50,
+  maxPages = 4,
+) {
+  const nodes: BufferPost[] = [];
+  let after: string | null | undefined = null;
+  for (let page = 0; page < maxPages; page++) {
+    const res = await bufferSentPosts(apiKey, organizationId, pageSize, after);
+    if (!res.ok) {
+      return { ok: false as const, error: res.error, nodes };
+    }
+    for (const edge of res.data.posts.edges) nodes.push(edge.node);
+    if (!res.data.posts.pageInfo.hasNextPage) {
+      return { ok: true as const, nodes };
+    }
+    after = res.data.posts.pageInfo.endCursor;
+    if (!after) break;
+  }
+  return { ok: true as const, nodes };
+}
+
+/** Pull a named metric from Buffer's metrics array. */
+export function bufferMetricValue(
+  metrics: BufferPostMetric[] | null | undefined,
+  type: string,
+): number {
+  if (!metrics?.length) return 0;
+  const hit = metrics.find((m) => m.type === type);
+  return hit?.value ?? 0;
 }
 
 export function mapBufferServiceToPlatform(service?: string | null): string {

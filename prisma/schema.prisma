@@ -810,6 +810,37 @@ model SocialEngager {
   @@index([externalId])
 }
 
+/** Snapshot of Buffer sent posts + engagement metrics (admin Social feed). */
+model BufferPost {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  bufferPostId String   @unique
+  productId    String?  @db.ObjectId
+  productCode  String?
+  accountLabel String?
+  channelId    String?
+  channelName  String?
+  platform     String
+  text         String?
+  externalLink String?
+  sentAt       DateTime?
+  comments     Int      @default(0)
+  reactions    Int      @default(0)
+  impressions  Int      @default(0)
+  reach        Int      @default(0)
+  clicks       Int      @default(0)
+  shares       Int      @default(0)
+  reposts      Int      @default(0)
+  /** JSON array of { type, value } for any extra Buffer metrics */
+  metricsJson  String?
+  syncedAt     DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  @@index([productId])
+  @@index([sentAt])
+  @@index([platform])
+  @@index([productCode])
+}
+
 model AuditLog {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   actorId   String?  @db.ObjectId

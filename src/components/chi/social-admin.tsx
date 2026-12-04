@@ -15,19 +15,49 @@ type Engager = {
   source: string | null;
   productName: string;
 };
+type BufferPostRow = {
+  id: string;
+  platform: string;
+  channelName: string | null;
+  productCode: string | null;
+  text: string | null;
+  externalLink: string | null;
+  sentAt: string | null;
+  comments: number;
+  reactions: number;
+  impressions: number;
+  reach: number;
+  clicks: number;
+  shares: number;
+  reposts: number;
+  accountLabel: string | null;
+};
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <span className="inline-flex items-baseline gap-1 rounded-[3px] bg-[#F7F2F3] px-2 py-1 text-xs text-[#5C5557]">
+      <span className="font-bold tabular-nums text-[#1A1516]">{value}</span>
+      {label}
+    </span>
+  );
+}
 
 export function SocialAdmin({
   products,
   engagers,
+  bufferPosts,
   bufferConfigured,
 }: {
   products: Product[];
   engagers: Engager[];
+  bufferPosts: BufferPostRow[];
   bufferConfigured: boolean;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [platformFilter, setPlatformFilter] = useState("all");
+  const [productFilter, setProductFilter] = useState("all");
   const [form, setForm] = useState({
     productId: products[0]?.id || "",
     platform: "linkedin",
@@ -35,6 +65,13 @@ export function SocialAdmin({
     authorHandle: "",
     commentText: "",
     isDemoRequest: false,
+  });
+
+  const filteredPosts = bufferPosts.filter((p) => {
+    if (platformFilter !== "all" && p.platform !== platformFilter) return false;
+    if (productFilter !== "all" && (p.productCode || "") !== productFilter)
+      return false;
+    return true;
   });
 
   async function syncBuffer() {
@@ -48,7 +85,7 @@ export function SocialAdmin({
       return;
     }
     setMsg(
-      `Synced ${data.channels} channels, ${data.posts} posts. Seeded ${data.engagersSeeded} review stubs.`,
+      `Synced ${data.channels} channels, ${data.posts} posts (saved ${data.upserted}).`,
     );
     router.refresh();
   }
@@ -86,20 +123,13 @@ export function SocialAdmin({
       <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
         <h2 className="text-lg font-bold">Buffer</h2>
         <p className="mt-1 text-sm text-[#5C5557]">
-          Free Buffer = 3 platforms per login, so each product often needs{" "}
-          <strong>2 keys</strong> (e.g. LinkedIn/FB/IG + X/Pinterest). For 3
-          products that is 6 keys — use{" "}
-          <code className="text-xs">BUFFER_API_KEY_VF</code>,{" "}
-          <code className="text-xs">BUFFER_API_KEY_VF_2</code>,{" "}
-          <code className="text-xs">BUFFER_API_KEY_GM</code>, … Sync pulls all
-          accounts. Sellers still need Add engager for real people.
+          Sync pulls every sent post with comments, likes/reactions, impressions,
+          reach, clicks, shares, and reposts. Buffer does not expose who commented
+          — use Add engager below for real people sellers should contact.
         </p>
         <p className="mt-2 text-sm">
           Status:{" "}
           <strong>{bufferConfigured ? "API key(s) set" : "Not configured"}</strong>
-          {!bufferConfigured
-            ? " — set BUFFER_API_KEY / BUFFER_API_KEY_2"
-            : null}
         </p>
         <button
           type="button"
@@ -109,6 +139,110 @@ export function SocialAdmin({
         >
           {busy ? "Syncing…" : "Sync Buffer posts"}
         </button>
+      </section>
+
+      {msg ? (
+        <p className="text-sm font-medium text-[var(--blue)]">{msg}</p>
+      ) : null}
+
+      <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">
+              Buffer posts ({filteredPosts.length}
+              {filteredPosts.length !== bufferPosts.length
+                ? ` of ${bufferPosts.length}`
+                : ""}
+              )
+            </h2>
+            <p className="mt-1 text-sm text-[#5C5557]">
+              All synced posts with engagement stats. Sync again to refresh
+              numbers.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <select
+              className="lp-field"
+              value={productFilter}
+              onChange={(e) => setProductFilter(e.target.value)}
+            >
+              <option value="all">All products</option>
+              {products.map((p) => (
+                <option key={p.id} value={p.code}>
+                  {p.code}
+                </option>
+              ))}
+            </select>
+            <select
+              className="lp-field"
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+            >
+              <option value="all">All platforms</option>
+              <option value="linkedin">linkedin</option>
+              <option value="x">x</option>
+              <option value="instagram">instagram</option>
+              <option value="facebook">facebook</option>
+              <option value="pinterest">pinterest</option>
+            </select>
+          </div>
+        </div>
+
+        <ul className="mt-4 space-y-3">
+          {filteredPosts.length === 0 ? (
+            <li className="text-sm text-[#5C5557]">
+              {bufferPosts.length === 0
+                ? "No posts yet — run Sync Buffer posts."
+                : "No posts match these filters."}
+            </li>
+          ) : (
+            filteredPosts.map((p) => (
+              <li
+                key={p.id}
+                className="rounded-[3px] border border-[#F0E8EA] px-4 py-3"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-[#7A7275]">
+                      {(p.productCode || "—") +
+                        " · " +
+                        p.platform +
+                        (p.channelName ? ` · ${p.channelName}` : "")}
+                      {p.accountLabel ? ` · ${p.accountLabel}` : ""}
+                    </p>
+                    {p.sentAt ? (
+                      <p className="mt-0.5 text-xs text-[#7A7275]">
+                        {new Date(p.sentAt).toLocaleString()}
+                      </p>
+                    ) : null}
+                  </div>
+                  {p.externalLink ? (
+                    <a
+                      href={p.externalLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-sm font-semibold text-[var(--blue)]"
+                    >
+                      Open post
+                    </a>
+                  ) : null}
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-[#1A1516]">
+                  {p.text || "(no text)"}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Stat label="comments" value={p.comments} />
+                  <Stat label="likes / reactions" value={p.reactions} />
+                  <Stat label="shares" value={p.shares} />
+                  <Stat label="reposts" value={p.reposts} />
+                  <Stat label="impressions" value={p.impressions} />
+                  <Stat label="reach" value={p.reach} />
+                  <Stat label="clicks" value={p.clicks} />
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
       </section>
 
       <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
@@ -178,12 +312,13 @@ export function SocialAdmin({
         </button>
       </section>
 
-      {msg ? (
-        <p className="text-sm font-medium text-[var(--blue)]">{msg}</p>
-      ) : null}
-
       <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
-        <h2 className="text-lg font-bold">Queue ({engagers.length})</h2>
+        <h2 className="text-lg font-bold">
+          People queue ({engagers.length})
+        </h2>
+        <p className="mt-1 text-sm text-[#5C5557]">
+          Real engagers for sellers — not Buffer post stubs.
+        </p>
         <ul className="mt-4 space-y-3">
           {engagers.length === 0 ? (
             <li className="text-sm text-[#5C5557]">No engagers yet.</li>
