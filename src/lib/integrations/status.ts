@@ -1,6 +1,5 @@
 import { sendyConfigured } from "./sendy";
 import { zoomConfigured } from "./zoom";
-import { slackConfigured } from "./slack";
 import { kyuConfigured, kyuProvider } from "./kyu";
 import { payoutProvider, payoutsConfigured } from "./payouts";
 import { bufferConfigured, bufferKeyEntries } from "./buffer";
@@ -24,14 +23,6 @@ export function integrationsStatus() {
       detail: bufferConfigured()
         ? `${bufferKeyEntries().length} Buffer login(s) · sync Admin → Social`
         : "Set BUFFER_API_KEY_VF + BUFFER_API_KEY_VF_2 (2 free logins per product)",
-    },
-    slack: {
-      configured: slackConfigured(),
-      detail: slackConfigured()
-        ? process.env.SLACK_WEBHOOK_URL
-          ? "Incoming webhook"
-          : "Bot token"
-        : "Set SLACK_WEBHOOK_URL or SLACK_BOT_TOKEN + SLACK_CHANNEL_ID",
     },
     kyu: {
       configured: kyuConfigured(),

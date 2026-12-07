@@ -27,11 +27,7 @@ export default async function AdminAutomationsPage() {
   const status = integrationsStatus();
   const cronReady = Boolean(process.env.CRON_SECRET?.trim());
 
-  const [slackLast, reminderLast, payoutLast, assignLast] = await Promise.all([
-    prisma.auditLog.findFirst({
-      where: { action: { in: ["slack_daily_posted", "slack_daily_failed"] } },
-      orderBy: { createdAt: "desc" },
-    }),
+  const [reminderLast, payoutLast, assignLast] = await Promise.all([
     prisma.auditLog.findFirst({
       where: { action: "checkin_reminder_sent" },
       orderBy: { createdAt: "desc" },
@@ -56,20 +52,6 @@ export default async function AdminAutomationsPage() {
         endpoint: "/api/integrations/checkin-reminder",
         label: "Send reminders now",
         result: "reminders",
-      },
-    },
-    {
-      key: "slack",
-      name: "Slack daily card",
-      trigger: "Every day 17:00 Dubai (cron)",
-      detail: status.slack.detail,
-      ready: status.slack.configured && cronReady,
-      lastRun: slackLast ? { at: slackLast.createdAt, note: slackLast.detail } : null,
-      action: {
-        endpoint: "/api/integrations/slack/daily",
-        label: "Post card now",
-        result: "plain",
-        text: "Slack daily card posted.",
       },
     },
     {

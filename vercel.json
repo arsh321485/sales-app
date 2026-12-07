@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/integrations/checkin-reminder", "schedule": "0 6 * * *" },
-    { "path": "/api/integrations/slack/daily", "schedule": "0 13 * * *" }
+    { "path": "/api/integrations/checkin-reminder", "schedule": "0 6 * * *" }
   ]
 }

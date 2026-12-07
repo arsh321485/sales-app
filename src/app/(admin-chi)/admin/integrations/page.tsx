@@ -1,7 +1,6 @@
 import { requireManager } from "@/lib/auth";
 import { integrationsStatus } from "@/lib/integrations/status";
 import { AdminShell } from "@/components/chi/admin-shell";
-import { IntegrationsActions } from "@/components/chi/integrations-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +11,7 @@ export default async function AdminIntegrationsPage() {
   return (
     <AdminShell eyebrow="Admin · Integrations" title="Connected systems">
       <p className="text-[15px] text-[#5C5557]">
-        Keys live in server env. This page shows live status and lets you fire Slack daily
-        cards.
+        Keys live in server env. This page shows live connection status.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Object.entries(status).map(([key, val]) => (
@@ -40,7 +38,6 @@ export default async function AdminIntegrationsPage() {
           </div>
         ))}
       </div>
-      <IntegrationsActions />
     </AdminShell>
   );
 }

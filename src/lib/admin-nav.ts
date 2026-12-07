@@ -53,7 +53,6 @@ const SUPER_NAV: AdminNavGroup[] = [
     title: "Channels",
     items: [
       { href: "/admin/social", label: "Social media" },
-      { href: "/admin/slack", label: "Slack updates" },
       { href: "/admin/automations", label: "Automations" },
       { href: "/admin/integrations", label: "Integrations" },
     ],

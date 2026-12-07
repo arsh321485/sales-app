@@ -153,11 +153,6 @@ const TRUST = [
     text: "Working time is recorded from check-in to check-out, so effort and results sit side by side.",
   },
   {
-    icon: "💬",
-    title: "Daily updates in Slack",
-    text: "Managers get a daily card with goals, progress and leads that need attention.",
-  },
-  {
     icon: "🎛️",
     title: "Admin control",
     text: "Set goals, campaigns, regions and access levels. Upload selling kits once for everyone.",

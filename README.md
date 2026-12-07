@@ -145,7 +145,7 @@ Sign in with a Product Admin (or Super Admin) account → `/admin/overview`.
 | **Users** | Create sellers / product admins, products, Lead ID prefixes |
 | **Know your user** | Verify or request action on seller identity packs |
 | **Payouts** | Run payout batch (Stripe / Wise / manual Mark paid) |
-| **Integrations** | Status of Sendy, Zoom, Slack, KYU, payouts; post Slack daily card |
+| **Integrations** | Status of Sendy, Zoom, KYU, payouts |
 
 **Assign today’s work to a seller**
 
@@ -193,7 +193,6 @@ Typical first setup:
 6. Admin approves; if KYU incomplete, payout is held  
 7. Seller finishes KYU → admin verifies  
 8. Admin runs payout batch → seller sees **Paid** on Earnings  
-9. Slack daily card summarises check-ins, goals, and red flags for managers  
 
 ---
 
@@ -203,7 +202,6 @@ Typical first setup:
 |---|---|
 | **Sendy** | Seller adds corporate email on Work |
 | **Zoom** | Seller books discovery/demo on Work |
-| **Slack** | Admin posts daily card, or cron `POST /api/integrations/slack/daily` |
 | **Persona / Sumsub** | Seller submits KYU; webhook updates status |
 | **Stripe / Wise** | Admin runs payout batch |
 
@@ -247,6 +245,6 @@ Direct links (replace with your host):
 - New seller: `https://YOUR-APP.vercel.app/signup`
 - Sign-in: `https://YOUR-APP.vercel.app/login`
 
-**Social / Buffer:** Admin → **Social** — set `BUFFER_API_KEY`, sync posts, or add engagers manually / via Zapier `POST /api/integrations/buffer/ingest` (auth with `CRON_SECRET`). Buffer API does not return individual commenters; Zapier or manual add fills the seller Social queue. Slack optional. KYU can stay manual.
+**Social / Buffer:** Admin → **Social** — set `BUFFER_API_KEY`, sync posts, or add engagers manually / via Zapier `POST /api/integrations/buffer/ingest` (auth with `CRON_SECRET`). Buffer API does not return individual commenters; Zapier or manual add fills the seller Social queue. KYU can stay manual.
 
 **Never commit `.env`** (API keys, DB URL). Copy from `.env.example`.
