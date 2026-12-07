@@ -1,148 +1,236 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth";
-import { isSuperAdminRole } from "@/lib/customerchi";
-import { ChiLogo } from "@/components/chi/logo";
+import { requireSuperAdmin } from "@/lib/auth";
+import {
+  productComparison,
+  resolveScope,
+  scopeTotals,
+  sellerStats,
+  sellerWhere,
+  sumSellerStats,
+  withParams,
+} from "@/lib/admin-stats";
+import { AdminShell } from "@/components/chi/admin-shell";
+import { DeliverableDecide } from "@/components/chi/deliverable-decide";
+import {
+  ActivityOverview,
+  ProductCompareTable,
+} from "@/components/chi/activity-overview";
+import { EmptyNote, Section, StatLink } from "@/components/chi/admin-ui";
 
 export const dynamic = "force-dynamic";
 
 export default async function SuperAdminHomePage() {
-  const user = await requireUser();
-  if (!isSuperAdminRole(user.role)) redirect("/admin/overview");
+  const user = await requireSuperAdmin();
+  const scope = await resolveScope(user, null);
 
-  const [products, sellers, pendingKyu, deliverables, admins, productRows] =
+  const sellers = await prisma.user.findMany({
+    where: sellerWhere(scope),
+    include: { certifications: { include: { product: { select: { code: true } } } } },
+  });
+
+  const [totals, stats, compare, admins, deliverables, modules] =
     await Promise.all([
-      prisma.product.count({ where: { isActive: true } }),
-      prisma.user.count({ where: { role: { in: ["Seller", "SalesMember"] } } }),
-      prisma.user.count({
-        where: { kyuStatus: { in: ["submitted", "under_review"] } },
-      }),
-      prisma.deliverable.count({
-        where: { status: { in: ["in_review", "approved"] } },
-      }),
+      scopeTotals(scope),
+      sellerStats(sellers, scope.productIds),
+      productComparison(scope.products),
       prisma.productAdminAssignment.count(),
-      prisma.product.findMany({
-        where: { isActive: true },
-        orderBy: { name: "asc" },
+      prisma.deliverable.findMany({
+        where: { status: { in: ["in_review", "on_hold_kyu"] } },
+        include: { seller: true },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      }),
+      prisma.trainingModule.findMany({
+        where: { productId: { in: scope.allIds.length ? scope.allIds : ["none"] } },
+        orderBy: [{ productId: "asc" }, { order: "asc" }],
+        select: { id: true, productId: true, order: true, title: true },
       }),
     ]);
 
-  const links = [
-    { href: "/admin/overview", label: "Overview", desc: "Approve deliverables" },
-    { href: "/admin/payouts", label: "Payouts", desc: "Run Stripe/Wise/manual batches" },
-    { href: "/admin/kyu", label: "Know your user", desc: "Vendor + manual identity review" },
-    { href: "/admin/integrations", label: "Integrations", desc: "Sendy, Zoom, Slack status" },
-    {
-      href: "/admin/tasks",
-      label: "Day plans",
-      desc: "Assign today’s tasks to a specific seller",
-    },
-    {
-      href: "/admin/social",
-      label: "Social / Buffer",
-      desc: "Sync Buffer posts and add engagers for sellers",
-    },
-    { href: "/admin/goals", label: "Goals", desc: "Daily and weekly seller targets" },
-    { href: "/admin/campaigns", label: "Campaigns", desc: "Product follow-up campaigns" },
-    {
-      href: "/admin/users",
-      label: "Users and products",
-      desc: "Sellers, roles, Lead IDs, teams",
-    },
-    { href: "/research", label: "Prospect data", desc: "Organizations and research profiles" },
-    { href: "/import", label: "Import prospects", desc: "Upload weekly prospect batches" },
-  ];
+  const today = sumSellerStats(stats, "today");
+  const modulesByProduct = new Map<string, typeof modules>();
+  for (const m of modules) {
+    const list = modulesByProduct.get(m.productId) ?? [];
+    list.push(m);
+    modulesByProduct.set(m.productId, list);
+  }
 
   return (
-    <div className="min-h-screen bg-[#FFF8F2] text-[var(--ink)]">
-      <header className="lp-wrap flex items-center justify-between py-5">
-        <ChiLogo />
-        <div className="flex gap-4 text-sm">
-          <Link href="/admin/overview" className="lp-nav">
-            Product admin
-          </Link>
-          <form action="/api/auth/logout" method="POST">
-            <button type="submit" className="lp-nav">
-              Sign out
-            </button>
-          </form>
-        </div>
-      </header>
+    <AdminShell eyebrow="Super admin · Overview" title="Everything">
+      <p className="text-[15px] text-[#5C5557]">
+        Platform-wide view across every product. Click any card to open the
+        detail screen.
+      </p>
 
-      <main className="lp-wrap space-y-8 pb-16">
-        <div>
-          <p className="lp-eyebrow text-[var(--orange)]">Super admin · Overview</p>
-          <h1
-            className="mt-2 text-[clamp(28px,3.5vw,40px)] font-bold leading-[1.1]"
-            style={{ fontStretch: "118%" }}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatLink
+          label="Total sellers"
+          value={totals.sellers}
+          href="/admin/sellers"
+          hint="Seller overview"
+        />
+        <StatLink
+          label="Total products"
+          value={totals.products}
+          href="/admin/products"
+          hint="Products and selling kit"
+        />
+        <StatLink
+          label="Total prospects"
+          value={totals.prospects}
+          href="/admin/prospects"
+          hint="Prospect data"
+        />
+        <StatLink
+          label="Total clients"
+          value={totals.clients}
+          href="/admin/clients"
+        />
+      </div>
+
+      <Section
+        title="Seller activity overview"
+        action={
+          <Link
+            href="/admin/performance"
+            className="text-sm font-semibold text-[var(--blue)] hover:underline"
           >
-            Everything
-          </h1>
-          <p className="mt-2 text-[15px] text-[#5C5557]">
-            Products, sellers, KYU, payouts, selling kit and integrations.
-          </p>
-        </div>
+            Seller performance →
+          </Link>
+        }
+      >
+        <ActivityOverview
+          totals={today}
+          period="today"
+          periodLabel="Today"
+        />
+      </Section>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {[
-            ["Products", products],
-            ["Sellers", sellers],
-            ["KYU queue", pendingKyu],
-            ["Deliverables open", deliverables],
-            ["Admin assignments", admins],
-          ].map(([label, value]) => (
-            <div
-              key={String(label)}
-              className="rounded-md border border-[#E7E2E3] bg-white p-4"
-            >
-              <p className="text-xs font-semibold uppercase tracking-wide text-[#7A7275]">
-                {label}
-              </p>
-              <p
-                className="mt-1 text-3xl font-bold text-[var(--blue)]"
-                style={{ fontStretch: "118%" }}
-              >
-                {value}
-              </p>
-            </div>
-          ))}
-        </div>
+      <Section
+        title="Compare products"
+        action={
+          <Link
+            href="/admin/products"
+            className="text-sm font-semibold text-[var(--blue)] hover:underline"
+          >
+            All products →
+          </Link>
+        }
+      >
+        {compare.length ? (
+          <ProductCompareTable rows={compare} />
+        ) : (
+          <EmptyNote>No active products yet.</EmptyNote>
+        )}
+      </Section>
 
-        <section className="rounded-md border border-[#E7E2E3] bg-white p-5 sm:p-6">
-          <h2 className="text-xl font-bold">Products live now</h2>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            {productRows.map((p) => (
-              <li
-                key={p.id}
-                className="flex items-center gap-2 rounded-[3px] border border-[#E7E2E3] bg-[#FFF8F2] px-3 py-2 text-sm font-medium"
-              >
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--amber)] text-[11px] font-bold">
-                  {p.code}
-                </span>
-                {p.slug || p.name}
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <StatLink
+          label="KYU queue"
+          value={totals.kyuQueue}
+          href="/admin/kyu"
+          tone={totals.kyuQueue ? "orange" : "blue"}
+        />
+        <StatLink
+          label="Deliverables open"
+          value={totals.deliverablesOpen}
+          href="#deliverables"
+        />
+        <StatLink
+          label="Payouts waiting"
+          value={totals.payoutsWaiting}
+          href="/admin/payouts"
+        />
+        <StatLink
+          label="Admin assignments"
+          value={admins}
+          href="/admin/product-admins"
+          hint="Product admins"
+        />
+      </div>
 
-        <section className="rounded-md border border-[#E7E2E3] bg-white p-5 sm:p-6">
-          <h2 className="text-xl font-bold">Go to</h2>
-          <ul className="mt-4 grid gap-3 sm:grid-cols-2">
-            {links.map((l) => (
-              <li key={l.href}>
-                <Link
-                  href={l.href}
-                  className="block rounded-[3px] border border-[#E7E2E3] px-4 py-3 hover:border-[var(--blue)]"
+      <Section
+        title="Training modules by product"
+        action={
+          <Link
+            href="/admin/training"
+            className="text-sm font-semibold text-[var(--blue)] hover:underline"
+          >
+            Manage training →
+          </Link>
+        }
+      >
+        {scope.products.length === 0 ? (
+          <EmptyNote>No products yet.</EmptyNote>
+        ) : (
+          <ul className="grid gap-3 md:grid-cols-2">
+            {scope.products.map((p) => {
+              const list = modulesByProduct.get(p.id) ?? [];
+              return (
+                <li
+                  key={p.id}
+                  className="rounded-[3px] border border-[#E7E2E3] px-4 py-3"
                 >
-                  <span className="font-semibold text-[var(--blue)]">{l.label}</span>
-                  <span className="mt-1 block text-sm text-[#5C5557]">{l.desc}</span>
-                </Link>
-              </li>
-            ))}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-semibold">
+                      {p.code} · {p.label}
+                    </p>
+                    <Link
+                      href={withParams("/admin/training", { product: p.id })}
+                      className="text-sm font-semibold text-[var(--blue)] hover:underline"
+                    >
+                      {list.length ? `${list.length} modules` : "Add modules"}
+                    </Link>
+                  </div>
+                  {list.length ? (
+                    <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-[#5C5557]">
+                      {list.map((m) => (
+                        <li key={m.id}>{m.title}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mt-2 text-sm text-[var(--red-flag)]">
+                      Training modules missing — create them so sellers can
+                      certify.
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-        </section>
-      </main>
-    </div>
+        )}
+      </Section>
+
+      <section
+        id="deliverables"
+        className="rounded-md border border-[#E7E2E3] bg-white p-5 sm:p-6"
+      >
+        <h2 className="text-xl font-bold">Deliverables — approve or reject</h2>
+        <ul className="mt-5 space-y-3">
+          {deliverables.length === 0 ? (
+            <li className="text-sm text-[#5C5557]">Nothing waiting right now.</li>
+          ) : (
+            deliverables.map((d) => (
+              <li
+                key={d.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[#F0E8EA] px-4 py-3"
+              >
+                <div>
+                  <p className="font-semibold">
+                    {d.type} · ${d.amountUsd}
+                  </p>
+                  <p className="text-sm text-[#5C5557]">
+                    {d.seller?.name ?? "Seller"} · {d.status.replace(/_/g, " ")} ·
+                    KYU {d.seller?.kyuStatus}
+                  </p>
+                </div>
+                <DeliverableDecide id={d.id} />
+              </li>
+            ))
+          )}
+        </ul>
+      </section>
+    </AdminShell>
   );
 }

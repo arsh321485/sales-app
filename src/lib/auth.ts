@@ -85,6 +85,22 @@ export async function requireManager(): Promise<SessionUser> {
   return user;
 }
 
+/** Super admin only — product admins are sent to their own overview. */
+export async function requireSuperAdmin(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (isSuperAdminRole(user.role)) return user;
+  if (isManagerRole(user.role)) redirect("/admin/overview");
+  redirect("/today");
+}
+
+/** Product admin screens — super admin uses /super instead. */
+export async function requireProductAdmin(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (isSuperAdminRole(user.role)) redirect("/super");
+  if (!isManagerRole(user.role)) redirect("/today");
+  return user;
+}
+
 export async function requireSeller(): Promise<SessionUser> {
   const user = await requireUser();
   if (

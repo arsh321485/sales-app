@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionUser, isManagerRole, isMongoObjectId } from "@/lib/auth";
+import { canManageProduct } from "@/lib/admin-scope";
 
 export async function GET() {
   const user = await getSessionUser();
@@ -27,6 +28,12 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "Product, title and SharePoint URL required" },
       { status: 400 },
+    );
+  }
+  if (!(await canManageProduct(user, productId))) {
+    return NextResponse.json(
+      { error: "That product is not assigned to you" },
+      { status: 403 },
     );
   }
   const resource = await prisma.salesResource.create({

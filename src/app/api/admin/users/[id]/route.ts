@@ -14,11 +14,37 @@ export async function PATCH(
   if (!isMongoObjectId(id)) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
+  if (actor.role !== "SuperAdmin") {
+    const target = await prisma.user.findUnique({
+      where: { id },
+      select: { role: true },
+    });
+    if (
+      !target ||
+      ["SuperAdmin", "ProductAdmin", "SalesManager"].includes(target.role)
+    ) {
+      return NextResponse.json(
+        { error: "Only a super admin can change admin accounts" },
+        { status: 403 },
+      );
+    }
+  }
   const body = await req.json();
   const data: Record<string, unknown> = {};
   if (body.name != null) data.name = String(body.name).trim();
   if (body.email != null) data.email = String(body.email).trim().toLowerCase();
-  if (body.role != null) data.role = String(body.role);
+  if (body.role != null) {
+    if (
+      actor.role !== "SuperAdmin" &&
+      ["SuperAdmin", "ProductAdmin", "SalesManager"].includes(String(body.role))
+    ) {
+      return NextResponse.json(
+        { error: "Only a super admin can grant admin roles" },
+        { status: 403 },
+      );
+    }
+    data.role = String(body.role);
+  }
   if (body.teamId !== undefined) data.teamId = String(body.teamId || "") || null;
   if (body.isActive != null) {
     if (id === actor.id && !body.isActive) {

@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { getSessionUser, isManagerRole } from "@/lib/auth";
 import { buildAndPostSlackDaily } from "@/lib/integrations/slack-daily";
 
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
+function isCronRequest(req: Request) {
+  const cronSecret = process.env.CRON_SECRET?.trim();
   const authHeader = req.headers.get("authorization");
-  const isCron =
-    cronSecret && authHeader === `Bearer ${cronSecret}`;
+  return Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+}
 
-  if (!isCron) {
+async function run(req: Request) {
+  if (!isCronRequest(req)) {
     const user = await getSessionUser();
     if (!user || !isManagerRole(user.role)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -23,4 +24,16 @@ export async function POST(req: Request) {
     );
   }
   return NextResponse.json({ ok: true, payload });
+}
+
+export async function POST(req: Request) {
+  return run(req);
+}
+
+/** Vercel Cron calls GET with Authorization: Bearer CRON_SECRET. */
+export async function GET(req: Request) {
+  if (!isCronRequest(req)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  return run(req);
 }

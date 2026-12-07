@@ -1,12 +1,12 @@
 import { prisma } from "@/lib/db";
-import { requireManager } from "@/lib/auth";
+import { requireSuperAdmin } from "@/lib/auth";
 import { AdminSettings } from "@/components/admin-settings";
 import { AdminShell } from "@/components/chi/admin-shell";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminUsersPage() {
-  const me = await requireManager();
+  const me = await requireSuperAdmin();
 
   const [users, products, resources, teams] = await Promise.all([
     prisma.user.findMany({ include: { team: true }, orderBy: { name: "asc" } }),
@@ -19,7 +19,7 @@ export default async function AdminUsersPage() {
   ]);
 
   return (
-    <AdminShell eyebrow="Admin · Users & products" title="Users and products">
+    <AdminShell eyebrow="Super admin · Users and access" title="Users and access">
       <p className="text-[15px] text-[#5C5557]">
         Create sellers and product admins, manage Lead ID prefixes, SharePoint
         resources, and teams.

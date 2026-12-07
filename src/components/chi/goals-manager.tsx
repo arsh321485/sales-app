@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GOAL_METRICS, metricLabel } from "@/lib/seller-progress";
+import { BusyButton, BusyLink } from "@/components/chi/busy-button";
 
 type Goal = {
   id: string;
@@ -27,10 +28,11 @@ export function GoalsManager({
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toggling, setToggling] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "",
     metric: "prospects_worked",
-    target: 20,
+    target: "20",
     period: "week",
     productId: "",
     sellerId: "",
@@ -44,6 +46,7 @@ export function GoalsManager({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         ...form,
+        target: Math.max(1, Number(form.target) || 1),
         productId: form.productId || null,
         sellerId: form.sellerId || null,
       }),
@@ -59,12 +62,24 @@ export function GoalsManager({
   }
 
   async function toggle(id: string, isActive: boolean) {
-    await fetch("/api/admin/chi/goals", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, isActive }),
-    });
-    router.refresh();
+    setToggling(id);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/chi/goals", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, isActive }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Could not update goal");
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setError("Network error — try again");
+    }
+    setToggling(null);
   }
 
   const sellerName = (id: string | null) =>
@@ -99,9 +114,11 @@ export function GoalsManager({
           <input
             className="lp-field"
             type="number"
+            inputMode="numeric"
             min={1}
+            placeholder="Target"
             value={form.target}
-            onChange={(e) => setForm({ ...form, target: Number(e.target.value) })}
+            onChange={(e) => setForm({ ...form, target: e.target.value })}
           />
           <select
             className="lp-field"
@@ -139,14 +156,14 @@ export function GoalsManager({
         {error ? (
           <p className="mt-3 text-sm font-semibold text-[var(--red-flag)]">{error}</p>
         ) : null}
-        <button
-          type="button"
-          disabled={busy || !form.name}
+        <BusyButton
+          busy={busy}
+          idleLabel="Save goal"
+          busyLabel="Saving…"
+          disabled={!form.name.trim()}
+          className="lp-btn lp-btn-amber mt-4"
           onClick={() => void create()}
-          className="lp-btn lp-btn-amber mt-4 disabled:opacity-50"
-        >
-          Save goal
-        </button>
+        />
       </div>
 
       <ul className="space-y-2">
@@ -162,13 +179,12 @@ export function GoalsManager({
                 {sellerName(g.sellerId)}
               </p>
             </div>
-            <button
-              type="button"
-              className="text-sm font-semibold text-[var(--blue)]"
+            <BusyLink
+              busy={toggling === g.id}
+              label={g.isActive ? "Pause" : "Activate"}
+              busyLabel={g.isActive ? "Pausing…" : "Activating…"}
               onClick={() => void toggle(g.id, !g.isActive)}
-            >
-              {g.isActive ? "Pause" : "Activate"}
-            </button>
+            />
           </li>
         ))}
         {initial.length === 0 ? (

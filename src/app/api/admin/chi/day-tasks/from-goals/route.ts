@@ -82,5 +82,10 @@ export async function POST(req: Request) {
     titles.add(title.toLowerCase());
   }
 
-  return NextResponse.json({ created: created.length, tasks: created });
+  return NextResponse.json({
+    created: created.length,
+    skipped: goals.length - created.length,
+    goals: goals.length,
+    tasks: created,
+  });
 }

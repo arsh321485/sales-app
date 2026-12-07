@@ -42,16 +42,37 @@ export async function PATCH(req: Request) {
   if (!isMongoObjectId(id)) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
-  return NextResponse.json(
-    await prisma.product.update({
-      where: { id },
-      data: {
+  const superAdmin = user.role === "SuperAdmin";
+  const rate = (v: unknown) => {
+    if (v == null || v === "") return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : undefined;
+  };
+  // Rates, name and activation are platform-wide — super admin only.
+  const platformFields = superAdmin
+    ? {
         name: body.name != null ? String(body.name).trim() : undefined,
         prefix:
           body.prefix != null
             ? String(body.prefix).trim().toUpperCase()
             : undefined,
         isActive: body.isActive != null ? Boolean(body.isActive) : undefined,
+        discoveryRateUsd: rate(body.discoveryRateUsd),
+        demoRateUsd: rate(body.demoRateUsd),
+        signupRateUsd: rate(body.signupRateUsd),
+        adoptionRateUsd: rate(body.adoptionRateUsd),
+        renewalRateUsd: rate(body.renewalRateUsd),
+      }
+    : {};
+  return NextResponse.json(
+    await prisma.product.update({
+      where: { id },
+      data: {
+        ...platformFields,
+        tagline:
+          body.tagline !== undefined
+            ? String(body.tagline ?? "").trim() || null
+            : undefined,
       },
     }),
   );

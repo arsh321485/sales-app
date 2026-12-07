@@ -35,6 +35,13 @@ export async function POST(req: Request) {
   const role = String(body.role ?? "SalesMember");
   const teamId = String(body.teamId ?? "").trim() || null;
 
+  if (actor.role !== "SuperAdmin" && ["SuperAdmin", "ProductAdmin", "SalesManager"].includes(role)) {
+    return NextResponse.json(
+      { error: "Only a super admin can create admin accounts" },
+      { status: 403 },
+    );
+  }
+
   if (!name || !email || !password || password.length < 8) {
     return NextResponse.json(
       { error: "Name, email and password (min 8) required" },

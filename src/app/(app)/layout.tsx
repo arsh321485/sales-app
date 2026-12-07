@@ -1,25 +1,12 @@
-import { Sidebar } from "@/components/sidebar";
-import { isManagerRole, requireUser } from "@/lib/auth";
+import { AdminChrome } from "@/components/chi/admin-shell";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * Legacy CRM pages (research detail, leads, closure…) now open inside the same
+ * Super / Product admin chrome — the old "Pipeline OS" sidebar is gone.
+ * Non-managers are redirected by AdminChrome.
+ */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
-
-  return (
-    <div className="flex min-h-screen">
-      <Sidebar
-        user={{
-          id: user.id,
-          name: user.name,
-          role: user.role,
-          teamName: user.teamName,
-          isManager: isManagerRole(user.role),
-        }}
-      />
-      <main className="min-w-0 flex-1 overflow-x-hidden px-6 py-6 lg:px-8">
-        {children}
-      </main>
-    </div>
-  );
+  return <AdminChrome>{children}</AdminChrome>;
 }

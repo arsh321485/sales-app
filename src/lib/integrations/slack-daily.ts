@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db";
 import { localDayKey, CYCLE_STEPS } from "@/lib/customerchi";
 import { postSlackDaily, type DailyCardPayload } from "./slack";
 
-export async function buildAndPostSlackDaily() {
+/** Build today's daily card without posting (used by preview + post). */
+export async function buildSlackDailyPayload(): Promise<DailyCardPayload> {
   const day = localDayKey();
   const [checkedIn, sellersTotal, goals, overdue, hotLeads] = await Promise.all([
     prisma.checkIn.count({ where: { day, checkedOutAt: null } }),
@@ -29,7 +30,7 @@ export async function buildAndPostSlackDaily() {
     }),
   ]);
 
-  const payload: DailyCardPayload = {
+  return {
     dateLabel: format(new Date(), "EEE d MMM yyyy"),
     sellersCheckedIn: checkedIn,
     sellersTotal,
@@ -47,13 +48,16 @@ export async function buildAndPostSlackDaily() {
       seller: l.owner?.name ?? undefined,
     })),
   };
+}
 
+export async function buildAndPostSlackDaily() {
+  const payload = await buildSlackDailyPayload();
   const result = await postSlackDaily(payload);
   await prisma.auditLog.create({
     data: {
       action: result.ok ? "slack_daily_posted" : "slack_daily_failed",
       detail: result.ok
-        ? `checkedIn=${checkedIn}`
+        ? `checkedIn=${payload.sellersCheckedIn}`
         : result.error,
     },
   });

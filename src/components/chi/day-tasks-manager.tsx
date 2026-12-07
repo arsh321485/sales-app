@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { GOAL_METRICS, metricLabel, stepLabel } from "@/lib/seller-progress";
+import { BusyButton, BusyLink } from "@/components/chi/busy-button";
 
 type Seller = { id: string; name: string; email: string };
 type Product = { id: string; name: string };
@@ -53,11 +54,14 @@ export function DayTasksManager({
   const [day, setDay] = useState(initialDay);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fillBusy, setFillBusy] = useState(false);
+  const [fillMsg, setFillMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rowBusy, setRowBusy] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: "",
     step: "1_prospecting",
     metric: "",
-    target: 1,
+    target: "1",
     leadId: "",
     productId: "",
     notes: "",
@@ -89,7 +93,7 @@ export function DayTasksManager({
         title: form.title,
         step: form.step || null,
         metric: form.metric || null,
-        target: form.target,
+        target: Math.max(1, Number(form.target) || 1),
         leadId: form.leadId || null,
         productId: form.productId || null,
         notes: form.notes || null,
@@ -106,34 +110,53 @@ export function DayTasksManager({
   }
 
   async function setStatus(id: string, status: string) {
+    setRowBusy(`s-${id}`);
     await fetch("/api/admin/chi/day-tasks", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     });
     router.refresh();
+    setRowBusy(null);
   }
 
   async function remove(id: string) {
+    setRowBusy(`r-${id}`);
     await fetch(`/api/admin/chi/day-tasks?id=${id}`, { method: "DELETE" });
     router.refresh();
+    setRowBusy(null);
   }
 
   async function pushFromDayGoals() {
-    setBusy(true);
-    setError(null);
-    const res = await fetch("/api/admin/chi/day-tasks/from-goals", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sellerId, day }),
-    });
-    const data = await res.json().catch(() => ({}));
-    setBusy(false);
-    if (!res.ok) {
-      setError(data.error || "Could not create from goals");
-      return;
+    setFillBusy(true);
+    setFillMsg(null);
+    try {
+      const res = await fetch("/api/admin/chi/day-tasks/from-goals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sellerId, day }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFillMsg({ ok: false, text: data.error || "Could not create from goals" });
+      } else if (data.created > 0) {
+        setFillMsg({
+          ok: true,
+          text: `Added ${data.created} task${data.created === 1 ? "" : "s"} from day goals${
+            data.skipped ? ` (${data.skipped} already on this plan)` : ""
+          }.`,
+        });
+        router.refresh();
+      } else {
+        setFillMsg({
+          ok: true,
+          text: "All day goals are already on this plan — nothing new to add.",
+        });
+      }
+    } catch {
+      setFillMsg({ ok: false, text: "Network error — try again" });
     }
-    router.refresh();
+    setFillBusy(false);
   }
 
   if (!sellers.length) {
@@ -171,16 +194,26 @@ export function DayTasksManager({
             onChange={(e) => setDay(e.target.value)}
           />
         </label>
-        <div className="flex items-end">
-          <button
-            type="button"
+        <div className="flex flex-col justify-end gap-1">
+          <BusyButton
+            busy={fillBusy}
+            idleLabel="Fill from day goals"
+            busyLabel="Filling…"
             disabled={busy}
+            className="lp-btn lp-btn-ghost"
             onClick={() => void pushFromDayGoals()}
-            className="lp-btn lp-btn-ghost disabled:opacity-50"
-          >
-            Fill from day goals
-          </button>
+          />
         </div>
+        {fillMsg ? (
+          <p
+            role="status"
+            className={`basis-full text-sm font-semibold ${
+              fillMsg.ok ? "text-emerald-700" : "text-[var(--red-flag)]"
+            }`}
+          >
+            {fillMsg.text}
+          </p>
+        ) : null}
       </div>
 
       <div className="rounded-md border border-[#E7E2E3] bg-white p-5">
@@ -222,11 +255,11 @@ export function DayTasksManager({
           <input
             className="lp-field"
             type="number"
+            inputMode="numeric"
             min={1}
+            placeholder="Target"
             value={form.target}
-            onChange={(e) =>
-              setForm({ ...form, target: Math.max(1, Number(e.target.value) || 1) })
-            }
+            onChange={(e) => setForm({ ...form, target: e.target.value })}
           />
           <select
             className="lp-field"
@@ -263,14 +296,14 @@ export function DayTasksManager({
         {error ? (
           <p className="mt-3 text-sm font-semibold text-[var(--red-flag)]">{error}</p>
         ) : null}
-        <button
-          type="button"
-          disabled={busy || !form.title.trim()}
+        <BusyButton
+          busy={busy}
+          idleLabel="Assign to seller"
+          busyLabel="Assigning…"
+          disabled={!form.title.trim()}
+          className="lp-btn lp-btn-amber mt-4"
           onClick={() => void create()}
-          className="lp-btn lp-btn-amber mt-4 disabled:opacity-50"
-        >
-          Assign to seller
-        </button>
+        />
       </div>
 
       <section className="rounded-md border border-[#E7E2E3] bg-white p-5">
@@ -311,29 +344,27 @@ export function DayTasksManager({
                   </div>
                   <div className="flex flex-wrap gap-3 text-sm font-semibold">
                     {t.status !== "done" ? (
-                      <button
-                        type="button"
-                        className="text-[var(--blue)]"
+                      <BusyLink
+                        busy={rowBusy === `s-${t.id}`}
+                        label="Mark done"
+                        busyLabel="Saving…"
                         onClick={() => void setStatus(t.id, "done")}
-                      >
-                        Mark done
-                      </button>
+                      />
                     ) : (
-                      <button
-                        type="button"
-                        className="text-[var(--blue)]"
+                      <BusyLink
+                        busy={rowBusy === `s-${t.id}`}
+                        label="Reopen"
+                        busyLabel="Saving…"
                         onClick={() => void setStatus(t.id, "open")}
-                      >
-                        Reopen
-                      </button>
+                      />
                     )}
-                    <button
-                      type="button"
-                      className="text-[var(--red-flag)]"
+                    <BusyLink
+                      busy={rowBusy === `r-${t.id}`}
+                      label="Remove"
+                      busyLabel="Removing…"
+                      className="text-sm font-semibold text-[var(--red-flag)]"
                       onClick={() => void remove(t.id)}
-                    >
-                      Remove
-                    </button>
+                    />
                   </div>
                 </li>
               );

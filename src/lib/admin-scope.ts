@@ -18,6 +18,16 @@ export async function managerProductIds(user: SessionUser): Promise<string[]> {
   return rows.map((r) => r.productId);
 }
 
+/** True when this manager may change data for the product. */
+export async function canManageProduct(
+  user: SessionUser,
+  productId: string,
+): Promise<boolean> {
+  if (isSuperAdminRole(user.role)) return true;
+  const ids = await managerProductIds(user);
+  return ids.includes(productId);
+}
+
 /** Sellers the manager can assign work to (certified / active sellers). */
 export async function managerSellers(productIds: string[]) {
   if (!productIds.length) return [];

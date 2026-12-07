@@ -783,6 +783,20 @@ model Campaign {
   goalJson    String? // daily/weekly targets JSON
   startsAt    DateTime?
   endsAt      DateTime?
+  // Sendy email campaign (optional — a campaign can be tracking-only)
+  subject         String?
+  fromName        String?
+  fromEmail       String?
+  replyTo         String?
+  htmlBody        String?
+  plainBody       String?
+  sendyListIds    String? // comma-separated Sendy list IDs
+  sendyBrandId    String?
+  sendyCampaignId String?
+  sendStatus      String   @default("none") // none | draft | sending | failed
+  sentAt          DateTime?
+  sendError       String?
+  createdById     String?  @db.ObjectId
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   @@index([productId])

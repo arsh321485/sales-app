@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { BusyButton } from "@/components/chi/busy-button";
 
 type Row = {
   id: string;
@@ -19,21 +20,35 @@ type Row = {
 
 export function KyuAdminList({ rows }: { rows: Row[] }) {
   const router = useRouter();
-  const [busy, setBusy] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null); // `${userId}:${status}`
+  const [error, setError] = useState<string | null>(null);
 
   async function decide(userId: string, status: string) {
-    setBusy(userId);
-    await fetch("/api/chi/kyu", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, status }),
-    });
+    setBusy(`${userId}:${status}`);
+    setError(null);
+    try {
+      const res = await fetch("/api/chi/kyu", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, status }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Could not update status");
+      } else {
+        router.refresh();
+      }
+    } catch {
+      setError("Network error — try again");
+    }
     setBusy(null);
-    router.refresh();
   }
 
   return (
     <ul className="space-y-3">
+      {error ? (
+        <li className="text-sm font-semibold text-[var(--red-flag)]">{error}</li>
+      ) : null}
       {rows.map((r) => (
         <li
           key={r.id}
@@ -82,28 +97,28 @@ export function KyuAdminList({ rows }: { rows: Row[] }) {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy === r.id}
-                onClick={() => void decide(r.id, "verified")}
+              <BusyButton
+                busy={busy === `${r.id}:verified`}
+                idleLabel="Verify"
+                busyLabel="Verifying…"
+                disabled={busy !== null || r.kyuStatus === "verified"}
                 className="lp-btn lp-btn-amber !min-h-9 !px-3 text-sm"
-              >
-                Verify
-              </button>
-              <button
-                type="button"
-                disabled={busy === r.id}
-                onClick={() => void decide(r.id, "action_needed")}
+                onClick={() => void decide(r.id, "verified")}
+              />
+              <BusyButton
+                busy={busy === `${r.id}:action_needed`}
+                idleLabel="Action needed"
+                busyLabel="Saving…"
+                disabled={busy !== null}
                 className="lp-btn lp-btn-ghost !min-h-9 !px-3 text-sm"
-              >
-                Action needed
-              </button>
+                onClick={() => void decide(r.id, "action_needed")}
+              />
             </div>
           </div>
         </li>
       ))}
       {rows.length === 0 ? (
-        <li className="text-sm text-[#5C5557]">No KYU submissions yet.</li>
+        <li className="text-sm text-[#5C5557]">No sellers match this filter.</li>
       ) : null}
     </ul>
   );
