@@ -66,6 +66,8 @@ model User {
   sellerGoals      SellerGoal[]     @relation("GoalSeller")
   dayTasks         SellerDayTask[]  @relation("DayTaskSeller")
   createdDayTasks  SellerDayTask[]  @relation("DayTaskCreator")
+  linkedInAssigned LinkedInLead[]   @relation("LinkedInAssigned")
+  linkedInResearched LinkedInLead[] @relation("LinkedInResearched")
 }
 
 model Product {
@@ -96,6 +98,9 @@ model Product {
   adminAssignments ProductAdminAssignment[]
   campaigns    Campaign[]
   trainingModules TrainingModule[]
+  researchFilters ProductResearchFilter[]
+  linkedInLeads LinkedInLead[]
+  linkedInBatches LinkedInResearchBatch[]
 }
 
 model Organization {
@@ -864,5 +869,96 @@ model AuditLog {
   detail    String?
   createdAt DateTime @default(now())
   @@index([actorId])
+  @@index([createdAt])
+}
+
+/** Target titles / industries / locations for LinkedIn research per product. */
+model ProductResearchFilter {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId String   @db.ObjectId
+  product   Product  @relation(fields: [productId], references: [id])
+  // title | synonym | industry | country | city | seniority | company_size | exclude_keyword
+  kind      String
+  value     String
+  createdAt DateTime @default(now())
+  @@index([productId])
+  @@index([kind])
+}
+
+/**
+ * Person-centric LinkedIn connection lead (one person per product).
+ * Separate from sales Lead / Organization research.
+ */
+model LinkedInLead {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId        String   @db.ObjectId
+  product          Product  @relation(fields: [productId], references: [id])
+  name             String
+  designation      String?
+  normalizedTitle  String?
+  company          String?
+  industry         String?
+  country          String?
+  city             String?
+  linkedinUrl      String
+  email            String?
+  phone            String?
+  assignedToId     String?  @db.ObjectId
+  assignedTo       User?    @relation("LinkedInAssigned", fields: [assignedToId], references: [id])
+  researchedById   String?  @db.ObjectId
+  researchedBy     User?    @relation("LinkedInResearched", fields: [researchedById], references: [id])
+  // not_contacted | request_sent | pending | approved | withdrawn | rejected
+  connectionStatus String   @default("not_contacted")
+  requestSentAt    DateTime?
+  approvedAt       DateTime?
+  relevanceScore   Int?
+  relevanceReason  String?
+  // manual | csv | gpt_review
+  source           String   @default("manual")
+  batchId          String?  @db.ObjectId
+  batch            LinkedInResearchBatch? @relation(fields: [batchId], references: [id])
+  notes            String?
+  isDeleted        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  history          LinkedInStatusHistory[]
+  @@index([productId])
+  @@index([connectionStatus])
+  @@index([linkedinUrl])
+  @@index([assignedToId])
+  @@index([isDeleted])
+}
+
+model LinkedInStatusHistory {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  leadId      String      @db.ObjectId
+  lead        LinkedInLead @relation(fields: [leadId], references: [id])
+  fromStatus  String?
+  toStatus    String
+  changedById String?     @db.ObjectId
+  // manual | import | system
+  source      String      @default("manual")
+  note        String?
+  createdAt   DateTime    @default(now())
+  @@index([leadId])
+  @@index([createdAt])
+}
+
+model LinkedInResearchBatch {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  productId    String   @db.ObjectId
+  product      Product  @relation(fields: [productId], references: [id])
+  createdById  String?  @db.ObjectId
+  // scoring | ready | approved | failed
+  status       String   @default("ready")
+  inputCount   Int      @default(0)
+  scoredCount  Int      @default(0)
+  approvedCount Int     @default(0)
+  discardedCount Int    @default(0)
+  errorDetail  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  leads        LinkedInLead[]
+  @@index([productId])
   @@index([createdAt])
 }

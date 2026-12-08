@@ -146,6 +146,7 @@ Sign in with a Product Admin (or Super Admin) account → `/admin/overview`.
 | **Know your user** | Verify or request action on seller identity packs |
 | **Payouts** | Run payout batch (Stripe / Wise / manual Mark paid) |
 | **Integrations** | Status of Sendy, Zoom, KYU, payouts |
+| **LinkedIn** | Super-only: research filters, CSV/paste intake + GPT scoring, connection status tracker + dashboard (`/admin/linkedin`) |
 
 **Assign today’s work to a seller**
 
@@ -200,6 +201,8 @@ Typical first setup:
 
 | Service | When it runs |
 |---|---|
+| **OpenAI** | Company AI research + LinkedIn people scoring (`OPENAI_API_KEY`, optional `OPENAI_MODEL`) |
+| **LinkedIn enrich** | Find missing LinkedIn URLs via Serper/Brave/DuckDuckGo; emails via Hunter (`SERPER_API_KEY`, `HUNTER_API_KEY`) |
 | **Sendy** | Seller adds corporate email on Work |
 | **Zoom** | Seller books discovery/demo on Work |
 | **Persona / Sumsub** | Seller submits KYU; webhook updates status |

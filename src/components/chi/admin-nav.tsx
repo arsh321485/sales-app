@@ -6,8 +6,9 @@ import type { AdminNavGroup } from "@/lib/admin-nav";
 
 function isActive(
   pathname: string,
-  item: { href: string; match?: string[] },
+  item: { href: string; match?: string[]; exact?: boolean },
 ): boolean {
+  if (item.exact) return pathname === item.href;
   const prefixes = [item.href, ...(item.match ?? [])];
   return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }

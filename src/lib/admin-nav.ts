@@ -5,6 +5,8 @@ export type AdminNavItem = {
   label: string;
   /** Extra path prefixes that keep this item highlighted */
   match?: string[];
+  /** When true, only highlight on an exact path match */
+  exact?: boolean;
 };
 
 export type AdminNavGroup = {
@@ -47,6 +49,20 @@ const SUPER_NAV: AdminNavGroup[] = [
       { href: "/admin/clients", label: "Clients", match: clientsMatch },
       { href: "/admin/goals", label: "Goals" },
       { href: "/admin/tasks", label: "Day plans" },
+    ],
+  },
+  {
+    title: "LinkedIn",
+    items: [
+      { href: "/admin/linkedin", label: "Dashboard", exact: true },
+      {
+        href: "/admin/linkedin/leads",
+        label: "Connection leads",
+        match: ["/admin/linkedin/leads"],
+      },
+      { href: "/admin/linkedin/research", label: "Research" },
+      { href: "/admin/linkedin/filters", label: "Research filters" },
+      { href: "/admin/linkedin/import", label: "CSV import" },
     ],
   },
   {
