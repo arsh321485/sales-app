@@ -165,7 +165,6 @@ const PRODUCTS = [
   ["grcdepartment.com", "GD", "#CCD7EE"],
   ["testmyplan.ai", "TP", "#F9C9B0"],
   ["artificialdrivinglicence.ai", "AD", "#E58FB7"],
-  ["hi@work.ai", "HW", "#F2ECE6"],
 ] as const;
 
 const FAQ = {

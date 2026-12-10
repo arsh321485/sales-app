@@ -17,6 +17,7 @@ export default async function AdminCampaignsPage() {
   const productIds = await managerProductIds(user);
   const configured = sendyCampaignsConfigured();
   const defaults = sendyDefaults();
+  const sendyUrl = process.env.SENDY_URL?.replace(/\/$/, "") || null;
 
   const [campaigns, products] = await Promise.all([
     prisma.campaign.findMany({
@@ -53,8 +54,9 @@ export default async function AdminCampaignsPage() {
       title="Campaigns"
     >
       <p className="text-[15px] text-[#5C5557]">
-        Create email campaigns and send them through Sendy, or keep a tracking
-        campaign for follow-up work. Sellers see campaign status on Products.
+        This is where Sendy lives — create email campaigns, save drafts, or send
+        to your lists. You can also keep a tracking-only campaign without
+        emailing.
       </p>
       <CampaignsManager
         initial={campaigns.map((c) => ({
@@ -71,7 +73,7 @@ export default async function AdminCampaignsPage() {
           sendyListIds: c.sendyListIds,
         }))}
         products={products.map((p) => ({ id: p.id, name: p.slug || p.name }))}
-        sendy={{ configured, defaults, counts }}
+        sendy={{ configured, url: sendyUrl, defaults, counts }}
       />
     </AdminShell>
   );

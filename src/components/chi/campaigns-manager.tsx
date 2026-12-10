@@ -20,6 +20,8 @@ export type CampaignRow = {
 
 export type SendyInfo = {
   configured: boolean;
+  /** Public Sendy base URL (no secrets) */
+  url: string | null;
   defaults: {
     listId: string;
     brandId: string;
@@ -64,7 +66,7 @@ export function CampaignsManager({
   const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [emailMode, setEmailMode] = useState(false);
+  const [emailMode, setEmailMode] = useState(sendy.configured);
   const [productId, setProductId] = useState(products[0]?.id ?? "");
   const [form, setForm] = useState(EMPTY);
 
@@ -131,18 +133,95 @@ export function CampaignsManager({
   const nameOk = form.name.trim() && productId;
   const emailOk = emailMode && form.subject.trim() && form.htmlBody.trim();
 
+  const listSummary = Object.entries(sendy.counts)
+    .map(([id, n]) => `list ${id}: ${n ?? "—"} subscribers`)
+    .join(" · ");
+
   return (
     <div className="space-y-6">
+      <section
+        className={`rounded-md border p-5 ${
+          sendy.configured
+            ? "border-emerald-200 bg-emerald-50/60"
+            : "border-[#F0D9A8] bg-[#FEF3DD]/70"
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold">Sendy email</h2>
+            <p className="mt-1 text-sm text-[#5C5557]">
+              Campaigns on this page send through your Sendy account. Tick
+              &quot;Email campaign through Sendy&quot; below to draft or send.
+            </p>
+          </div>
+          <span
+            className={`rounded-[3px] px-2 py-0.5 text-xs font-semibold ${
+              sendy.configured
+                ? "bg-emerald-100 text-emerald-900"
+                : "bg-[#FEF3DD] text-[#8A5A00]"
+            }`}
+          >
+            {sendy.configured ? "Connected" : "Not configured"}
+          </span>
+        </div>
+        {sendy.configured ? (
+          <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-[#7A7275]">
+                Sendy URL
+              </dt>
+              <dd className="mt-0.5 font-medium break-all">
+                {sendy.url || "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-[#7A7275]">
+                Default list
+              </dt>
+              <dd className="mt-0.5 font-medium">
+                {d.listId || "—"}
+                {d.listId && sendy.counts[d.listId] != null
+                  ? ` · ${sendy.counts[d.listId]} active`
+                  : ""}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-[#7A7275]">
+                From
+              </dt>
+              <dd className="mt-0.5 font-medium">
+                {d.fromName || d.fromEmail
+                  ? `${d.fromName || "—"} <${d.fromEmail || "—"}>`
+                  : "Set SENDY_FROM_NAME / SENDY_FROM_EMAIL"}
+              </dd>
+            </div>
+            {listSummary ? (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <dt className="text-xs font-semibold uppercase tracking-wide text-[#7A7275]">
+                  Lists in use
+                </dt>
+                <dd className="mt-0.5 text-[#5C5557]">{listSummary}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : (
+          <p className="mt-3 text-sm text-[#5C5557]">
+            Set <code className="text-xs">SENDY_URL</code>,{" "}
+            <code className="text-xs">SENDY_API_KEY</code> and{" "}
+            <code className="text-xs">SENDY_LIST_ID</code> in the environment
+            to enable email campaigns here.
+          </p>
+        )}
+      </section>
+
       <div className="rounded-md border border-[#E7E2E3] bg-white p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-bold">New campaign</h2>
-          <span
-            className={`rounded-[3px] px-2 py-0.5 text-xs font-semibold ${
-              sendy.configured ? "bg-emerald-50 text-emerald-800" : "bg-[#FEF3DD] text-[#8A5A00]"
-            }`}
-          >
-            {sendy.configured ? "Sendy connected" : "Sendy not configured"}
-          </span>
+          {sendy.configured ? (
+            <span className="text-xs font-semibold text-emerald-800">
+              Ready to send via Sendy
+            </span>
+          ) : null}
         </div>
 
         <div className="mt-3 grid gap-3 sm:grid-cols-2">

@@ -14,6 +14,7 @@ import {
   Section,
 } from "@/components/chi/admin-ui";
 import { KitManager } from "@/components/chi/kit-manager";
+import { ProductCreateForm } from "@/components/chi/product-create-form";
 import { ProductProfileForm } from "@/components/chi/product-profile-form";
 
 export const dynamic = "force-dynamic";
@@ -64,9 +65,11 @@ export default async function AdminProductsPage({
     >
       <p className="text-[15px] text-[#5C5557]">
         {scope.isSuper
-          ? "Every product, its selling kit, rates and training."
-          : "Your assigned products — manage the selling kit sellers use."}
+          ? "Every product, its selling kit, rates and training. Add a new product anytime."
+          : "Your assigned products — manage the selling kit sellers use. You can also add a new product."}
       </p>
+
+      <ProductCreateForm />
 
       <ProductSelector
         basePath="/admin/products"
