@@ -315,7 +315,8 @@ export function OutreachImportPanel({
                   : "optional"}
             </Badge>
             <Badge tone={mappedHints.orgName ? "ok" : "neutral"}>
-              Company / University {mappedHints.orgName ? "mapped" : "optional"}
+              Prospect (univ / company / org / hospital){" "}
+              {mappedHints.orgName ? "mapped" : "optional"}
             </Badge>
             <Badge tone={mappedHints.contactName ? "ok" : "neutral"}>
               Contact {mappedHints.contactName ? "mapped" : "optional"}
@@ -382,7 +383,8 @@ export function OutreachImportPanel({
           ) : null}
           <p className="mt-2 text-xs text-[var(--muted)]">
             Creates Organization + Contact + Lead per row. Lead IDs are automated
-            when blank (e.g. GM001…). University sheets (University Name / College)
+            when blank (e.g. GM001…). Prospect sheets (university / company /
+            organisation / hospital / school)
             default to <strong>GRCMentor</strong>. Large files import in batches of{" "}
             {CHUNK}.
           </p>

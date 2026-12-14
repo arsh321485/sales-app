@@ -2,7 +2,11 @@
 export const IMPORT_FIELDS = [
   { key: "leadCode", label: "Lead ID", required: false },
   { key: "product", label: "Product", required: false },
-  { key: "orgName", label: "University Name / Company", required: false },
+  {
+    key: "orgName",
+    label: "Prospect (university / company / organisation / hospital)",
+    required: false,
+  },
   { key: "contactName", label: "Contact / Individual Name", required: false },
   { key: "designation", label: "Designation", required: false },
   { key: "email", label: "Email", required: false },
@@ -42,6 +46,16 @@ export const OUTREACH_HEADER_ALIASES: Record<string, ImportFieldKey> = {
   "company name": "orgName",
   "org name": "orgName",
   organization: "orgName",
+  organisation: "orgName",
+  "organization name": "orgName",
+  "organisation name": "orgName",
+  prospect: "orgName",
+  "prospect name": "orgName",
+  "prospect company": "orgName",
+  school: "orgName",
+  "school name": "orgName",
+  hospital: "orgName",
+  "hospital name": "orgName",
   university: "orgName",
   "university name": "orgName",
   university_name: "orgName",
@@ -203,7 +217,14 @@ export function findHeaderRow(rows: unknown[][]): number {
         c === "university name" ||
         c === "university" ||
         c === "college name" ||
-        c === "institute name",
+        c === "institute name" ||
+        c === "school" ||
+        c === "school name" ||
+        c === "hospital" ||
+        c === "hospital name" ||
+        c === "prospect" ||
+        c === "organisation" ||
+        c === "organization",
     );
     const hasProduct = cells.some((c) => c === "product");
     const hasPerson = cells.some(

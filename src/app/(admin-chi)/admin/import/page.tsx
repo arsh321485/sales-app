@@ -26,7 +26,8 @@ export default async function AdminImportPage() {
     >
       <p className="text-[15px] text-[#5C5557]">
         Upload a weekly prospect batch (.xlsx / .csv). Map columns, preview, then
-        import — University_Name maps to University Name / Company; university
+        import — columns like School, University, Company, Hospital map to
+        Prospect (university / company / organisation / hospital). University
         sheets default to GRCMentor with auto Lead IDs.
       </p>
 
