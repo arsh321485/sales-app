@@ -113,11 +113,33 @@ export default async function AdminProductsPage({
         </Section>
       ) : (
         <>
-          <Section title={`${focus.code} · ${focus.slug || focus.name} — details`}>
+          <Section
+            title={`${focus.code} · ${focus.name} — details`}
+            action={
+              focus.slug ? (
+                <a
+                  href={
+                    /^https?:\/\//i.test(focus.slug)
+                      ? focus.slug
+                      : `https://${focus.slug}`
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-semibold text-[var(--blue)] hover:underline"
+                >
+                  Website: {focus.slug}
+                </a>
+              ) : (
+                <span className="text-sm text-[#7A7275]">No website set</span>
+              )
+            }
+          >
             <ProductProfileForm
               id={focus.id}
               tagline={focus.tagline ?? ""}
+              website={focus.slug}
               canEditRates={scope.isSuper}
+              canEditWebsite={scope.isSuper}
               rates={{
                 discoveryRateUsd: focus.discoveryRateUsd,
                 demoRateUsd: focus.demoRateUsd,

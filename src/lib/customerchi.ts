@@ -26,7 +26,7 @@ export const CYCLE_STEPS = [
   {
     id: "2_discovery",
     n: 2,
-    label: "Discovery",
+    label: "Discovery and qualification",
     short: "Seller",
     paid: true,
     deliverable: "discovery_call",

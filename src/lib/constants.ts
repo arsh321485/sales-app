@@ -79,8 +79,10 @@ export function defaultTeamsMeetingUrl() {
 
 export const ROLES = [
   "SuperAdmin",
+  "ProductAdmin",
   "SalesManager",
   "SalesMember",
+  "Seller",
   "SocialMediaManager",
   "Viewer",
 ] as const;

@@ -86,6 +86,21 @@ export async function DELETE(
   if (id === actor.id) {
     return NextResponse.json({ error: "Cannot delete yourself" }, { status: 400 });
   }
+
+  const target = await prisma.user.findUnique({ where: { id } });
+  if (!target) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+  if (
+    actor.role !== "SuperAdmin" &&
+    ["SuperAdmin", "ProductAdmin", "SalesManager"].includes(target.role)
+  ) {
+    return NextResponse.json(
+      { error: "Only a super admin can delete admin accounts" },
+      { status: 403 },
+    );
+  }
+
   const active = await prisma.lead.count({
     where: { ownerId: id, isDeleted: false, status: "Open" },
   });
@@ -95,8 +110,63 @@ export async function DELETE(
       { status: 400 },
     );
   }
+
+  // Clear optional FKs and delete required child rows so inactive users
+  // with history (certs, check-ins, day tasks) can be removed.
   await prisma.lead.updateMany({ where: { ownerId: id }, data: { ownerId: null } });
+  await prisma.clientRequest.updateMany({
+    where: { ownerId: id },
+    data: { ownerId: null },
+  });
+  await prisma.opportunity.updateMany({
+    where: { ownerId: id },
+    data: { ownerId: null },
+  });
+  await prisma.activity.updateMany({ where: { userId: id }, data: { userId: null } });
+  await prisma.document.updateMany({
+    where: { uploadedById: id },
+    data: { uploadedById: null },
+  });
+  await prisma.importLog.updateMany({
+    where: { importedById: id },
+    data: { importedById: null },
+  });
+  await prisma.linkedInLead.updateMany({
+    where: { assignedToId: id },
+    data: { assignedToId: null },
+  });
+  await prisma.linkedInLead.updateMany({
+    where: { researchedById: id },
+    data: { researchedById: null },
+  });
+  await prisma.sellerGoal.updateMany({
+    where: { sellerId: id },
+    data: { sellerId: null },
+  });
+  await prisma.sellerDayTask.updateMany({
+    where: { createdById: id },
+    data: { createdById: actor.id },
+  });
   await prisma.notification.deleteMany({ where: { userId: id } });
-  await prisma.user.delete({ where: { id } });
+  await prisma.sellerDayTask.deleteMany({ where: { sellerId: id } });
+  await prisma.deliverable.deleteMany({ where: { sellerId: id } });
+  await prisma.checkIn.deleteMany({ where: { userId: id } });
+  await prisma.sellerCertification.deleteMany({ where: { userId: id } });
+  await prisma.productAdminAssignment.deleteMany({ where: { userId: id } });
+
+  try {
+    await prisma.user.delete({ where: { id } });
+  } catch (e) {
+    return NextResponse.json(
+      {
+        error:
+          e instanceof Error
+            ? `Could not delete user: ${e.message.slice(0, 180)}`
+            : "Could not delete user — related records remain",
+      },
+      { status: 409 },
+    );
+  }
+
   return NextResponse.json({ ok: true });
 }

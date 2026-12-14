@@ -120,7 +120,7 @@ export function stepLabel(step: string | null | undefined): string {
     case "1_prospecting":
       return "1 · Prospecting";
     case "2_discovery":
-      return "2 · Discovery";
+      return "2 · Discovery and qualification";
     case "3_demo":
       return "3 · Demo";
     case "4_proposal":

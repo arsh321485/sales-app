@@ -101,7 +101,7 @@ export default async function LinkedInLeadsPage({
           href={`/admin/linkedin/leads${qs({ status: undefined })}`}
           className={
             !status
-              ? "rounded-full bg-[var(--ink)] px-3 py-1 text-xs font-semibold text-white"
+              ? "rounded-full bg-[#E7E2E3] px-3 py-1 text-xs font-semibold text-[var(--ink)] ring-1 ring-[#C9C2C4]"
               : "rounded-full border border-[#D4CDCF] px-3 py-1 text-xs"
           }
         >
@@ -113,7 +113,7 @@ export default async function LinkedInLeadsPage({
             href={`/admin/linkedin/leads${qs({ status: s })}`}
             className={
               status === s
-                ? "rounded-full bg-[var(--ink)] px-3 py-1 text-xs font-semibold text-white"
+                ? "rounded-full bg-[#E7E2E3] px-3 py-1 text-xs font-semibold text-[var(--ink)] ring-1 ring-[#C9C2C4]"
                 : "rounded-full border border-[#D4CDCF] px-3 py-1 text-xs"
             }
           >

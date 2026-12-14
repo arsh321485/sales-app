@@ -940,7 +940,7 @@ export function LandingPage() {
             {PRODUCTS.map(([name, initials, bg]) => (
               <li
                 key={name}
-                className="flex items-center gap-2.5 rounded-[3px] border border-white/28 bg-white/8 py-2.5 pl-2.5 pr-4"
+                className="flex flex-wrap items-center gap-2.5 rounded-[3px] border border-white/28 bg-white/8 py-2.5 pl-2.5 pr-4"
               >
                 <span
                   aria-hidden
@@ -950,9 +950,21 @@ export function LandingPage() {
                   {initials}
                 </span>
                 <span className="font-medium">{name}</span>
+                <a
+                  href={`/partnership?product=${encodeURIComponent(initials)}`}
+                  className="ml-auto text-xs font-semibold text-[var(--amber)] underline-offset-2 hover:underline"
+                >
+                  Request a quote
+                </a>
               </li>
             ))}
           </ul>
+          <p className="mt-4 w-full basis-full text-sm text-[#D6DDEE]">
+            Partnership quotes for every product:{" "}
+            <a href="/partnership" className="font-semibold text-[var(--amber)] underline-offset-2 hover:underline">
+              Open partnership page
+            </a>
+          </p>
         </div>
       </section>
 

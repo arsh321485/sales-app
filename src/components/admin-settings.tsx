@@ -337,14 +337,18 @@ export function AdminSettings({
               <option key={r}>{r}</option>
             ))}
           </select>
-          <select name="teamId" className={field} defaultValue="">
-            <option value="">No team</option>
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+          {teams.length > 0 ? (
+            <select name="teamId" className={field} defaultValue="">
+              <option value="">Unassigned</option>
+              {teams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input type="hidden" name="teamId" value="" />
+          )}
           <button
             type="submit"
             disabled={busy}
@@ -382,14 +386,22 @@ export function AdminSettings({
                       <option key={r}>{r}</option>
                     ))}
                   </select>
-                  <select name="teamId" defaultValue={u.teamId ?? ""} className={field}>
-                    <option value="">No team</option>
-                    {teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
+                  {teams.length > 0 ? (
+                    <select
+                      name="teamId"
+                      defaultValue={u.teamId ?? ""}
+                      className={field}
+                    >
+                      <option value="">Unassigned</option>
+                      {teams.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input type="hidden" name="teamId" value="" />
+                  )}
                   <select
                     name="isActive"
                     defaultValue={u.isActive ? "true" : "false"}

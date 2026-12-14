@@ -58,7 +58,7 @@ export default async function AdminPerformancePage({
       })}
       className={
         period === p
-          ? "rounded-full bg-[var(--ink)] px-3 py-1.5 text-sm font-semibold text-white"
+          ? "rounded-full bg-[#E7E2E3] px-3 py-1.5 text-sm font-semibold text-[var(--ink)] ring-1 ring-[#C9C2C4]"
           : "rounded-full border border-[#D4CDCF] px-3 py-1.5 text-sm font-medium text-[#5C5557] hover:border-[var(--ink)]"
       }
     >

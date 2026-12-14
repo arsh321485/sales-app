@@ -49,6 +49,7 @@ const SUPER_NAV: AdminNavGroup[] = [
       { href: "/admin/clients", label: "Clients", match: clientsMatch },
       { href: "/admin/goals", label: "Goals" },
       { href: "/admin/tasks", label: "Day plans" },
+      { href: "/partnership", label: "Partnership quotes" },
     ],
   },
   {

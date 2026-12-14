@@ -128,7 +128,7 @@ export default async function LinkedInDashboardPage({
             href="/admin/linkedin"
             className={
               !productId
-                ? "rounded-full bg-[var(--ink)] px-3 py-1.5 text-sm font-semibold text-white"
+                ? "rounded-full bg-[#E7E2E3] px-3 py-1.5 text-sm font-semibold text-[var(--ink)] ring-1 ring-[#C9C2C4]"
                 : "rounded-full border border-[#D4CDCF] px-3 py-1.5 text-sm"
             }
           >
@@ -140,7 +140,7 @@ export default async function LinkedInDashboardPage({
               href={`/admin/linkedin?product=${p.id}`}
               className={
                 productId === p.id
-                  ? "rounded-full bg-[var(--ink)] px-3 py-1.5 text-sm font-semibold text-white"
+                  ? "rounded-full bg-[#E7E2E3] px-3 py-1.5 text-sm font-semibold text-[var(--ink)] ring-1 ring-[#C9C2C4]"
                   : "rounded-full border border-[#D4CDCF] px-3 py-1.5 text-sm"
               }
             >
