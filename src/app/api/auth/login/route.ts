@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import {
   SESSION_COOKIE,
+  isHttpsRequest,
   sessionCookieOptions,
   verifyPassword,
 } from "@/lib/auth";
@@ -32,8 +33,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
     }
 
+    // HTTPS (Vercel) → Secure cookie; HTTP (Contabo IP) → not Secure so login works
     const jar = await cookies();
-    jar.set(SESSION_COOKIE, user.id, sessionCookieOptions(60 * 60 * 24 * 7));
+    jar.set(
+      SESSION_COOKIE,
+      user.id,
+      sessionCookieOptions(60 * 60 * 24 * 7, isHttpsRequest(req)),
+    );
 
     return NextResponse.json({
       id: user.id,

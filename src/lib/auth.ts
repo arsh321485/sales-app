@@ -1,5 +1,5 @@
 import { compare, hash } from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./db";
 import { canViewAllLeads } from "./constants";
@@ -13,31 +13,32 @@ import {
 export const SESSION_COOKIE = "pipeline_user_id";
 
 /**
- * Secure cookies only work over HTTPS. Vercel is HTTPS; Contabo/IP HTTP
- * deployments must set COOKIE_SECURE=false (or APP_URL=http://...).
+ * Secure cookies only on HTTPS. Detect from the current request so the same
+ * build works on Vercel (HTTPS) and Contabo plain HTTP — no COOKIE_SECURE env.
  */
-export function sessionCookieSecure(): boolean {
-  const flag = process.env.COOKIE_SECURE?.trim().toLowerCase();
-  if (flag === "0" || flag === "false" || flag === "off") return false;
-  if (flag === "1" || flag === "true" || flag === "on") return true;
-  const appUrl =
-    process.env.APP_URL?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-    "";
-  if (/^https:\/\//i.test(appUrl)) return true;
-  if (/^http:\/\//i.test(appUrl)) return false;
-  // Vercel always serves HTTPS
-  if (process.env.VERCEL === "1") return true;
+export function isHttpsRequest(req?: Request): boolean {
+  if (req) {
+    const forwarded = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+    if (forwarded) return forwarded === "https";
+    try {
+      return new URL(req.url).protocol === "https:";
+    } catch {
+      /* fall through */
+    }
+  }
   return false;
 }
 
-export function sessionCookieOptions(maxAgeSeconds = 60 * 60 * 24 * 7) {
+export function sessionCookieOptions(
+  maxAgeSeconds = 60 * 60 * 24 * 7,
+  secure = false,
+) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     path: "/",
     maxAge: maxAgeSeconds,
-    secure: sessionCookieSecure(),
+    secure,
   };
 }
 
@@ -175,9 +176,23 @@ export function scopeOwnerId(user: SessionUser): string | undefined {
   return user.id;
 }
 
-export async function setSessionCookie(userId: string) {
+export async function setSessionCookie(userId: string, req?: Request) {
+  let secure = req ? isHttpsRequest(req) : false;
+  if (!req) {
+    try {
+      const h = await headers();
+      const forwarded = h.get("x-forwarded-proto")?.split(",")[0]?.trim();
+      secure = forwarded === "https";
+    } catch {
+      secure = false;
+    }
+  }
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, userId, sessionCookieOptions(60 * 60 * 24 * 30));
+  jar.set(
+    SESSION_COOKIE,
+    userId,
+    sessionCookieOptions(60 * 60 * 24 * 30, secure),
+  );
 }
 
 export async function clearSessionCookie() {
