@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
-import { SESSION_COOKIE, verifyPassword } from "@/lib/auth";
+import {
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  verifyPassword,
+} from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
@@ -29,13 +33,7 @@ export async function POST(req: Request) {
     }
 
     const jar = await cookies();
-    jar.set(SESSION_COOKIE, user.id, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 7,
-      secure: process.env.NODE_ENV === "production",
-    });
+    jar.set(SESSION_COOKIE, user.id, sessionCookieOptions(60 * 60 * 24 * 7));
 
     return NextResponse.json({
       id: user.id,

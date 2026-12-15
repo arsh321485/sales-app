@@ -12,6 +12,35 @@ import {
 
 export const SESSION_COOKIE = "pipeline_user_id";
 
+/**
+ * Secure cookies only work over HTTPS. Vercel is HTTPS; Contabo/IP HTTP
+ * deployments must set COOKIE_SECURE=false (or APP_URL=http://...).
+ */
+export function sessionCookieSecure(): boolean {
+  const flag = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (flag === "0" || flag === "false" || flag === "off") return false;
+  if (flag === "1" || flag === "true" || flag === "on") return true;
+  const appUrl =
+    process.env.APP_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    "";
+  if (/^https:\/\//i.test(appUrl)) return true;
+  if (/^http:\/\//i.test(appUrl)) return false;
+  // Vercel always serves HTTPS
+  if (process.env.VERCEL === "1") return true;
+  return false;
+}
+
+export function sessionCookieOptions(maxAgeSeconds = 60 * 60 * 24 * 7) {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: maxAgeSeconds,
+    secure: sessionCookieSecure(),
+  };
+}
+
 export function isMongoObjectId(value: string) {
   return /^[a-fA-F0-9]{24}$/.test(value);
 }
@@ -148,12 +177,7 @@ export function scopeOwnerId(user: SessionUser): string | undefined {
 
 export async function setSessionCookie(userId: string) {
   const jar = await cookies();
-  jar.set(SESSION_COOKIE, userId, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  jar.set(SESSION_COOKIE, userId, sessionCookieOptions(60 * 60 * 24 * 30));
 }
 
 export async function clearSessionCookie() {
