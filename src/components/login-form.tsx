@@ -97,24 +97,6 @@ export function LoginForm() {
               Forgot password
             </button>
           </p>
-          <p className="mt-6 border-t border-[#F0E8EA] pt-5 text-sm text-[#5C5557]">
-            Sellers go to check-in. Product admins open Overview. Super admins open
-            Super.
-          </p>
-          <ul className="mt-3 space-y-1 text-sm text-[#5C5557]">
-            <li>
-              Super admin:{" "}
-              <Link href="/super" className="font-semibold text-[var(--blue)]">
-                /super
-              </Link>
-            </li>
-            <li>
-              Product admin:{" "}
-              <Link href="/admin/overview" className="font-semibold text-[var(--blue)]">
-                /admin/overview
-              </Link>
-            </li>
-          </ul>
         </div>
       </main>
     </div>
