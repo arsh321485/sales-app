@@ -1,9 +1,20 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE } from "@/lib/auth";
+import { SESSION_COOKIE, isHttpsRequest, sessionCookieOptions } from "@/lib/auth";
 
-export async function POST() {
-  const jar = await cookies();
-  jar.delete(SESSION_COOKIE);
-  return NextResponse.json({ ok: true });
+function clearSessionAndRedirect(req: Request) {
+  const res = NextResponse.redirect(new URL("/login", req.url));
+  res.cookies.set(SESSION_COOKIE, "", {
+    ...sessionCookieOptions(0, isHttpsRequest(req)),
+    maxAge: 0,
+  });
+  return res;
+}
+
+/** Form Sign out posts here — clear cookie and send user to login. */
+export async function POST(req: Request) {
+  return clearSessionAndRedirect(req);
+}
+
+export async function GET(req: Request) {
+  return clearSessionAndRedirect(req);
 }
