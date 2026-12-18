@@ -5,6 +5,7 @@ import { isSuperAdminRole } from "@/lib/customerchi";
 import { adminHomeFor, adminNavFor } from "@/lib/admin-nav";
 import { ChiLogo } from "@/components/chi/logo";
 import { AdminNav } from "@/components/chi/admin-nav";
+import { signOut } from "@/app/actions/auth";
 
 /** Sidebar + frame shared by every Super admin and Product admin screen. */
 export async function AdminChrome({ children }: { children: React.ReactNode }) {
@@ -35,7 +36,7 @@ export async function AdminChrome({ children }: { children: React.ReactNode }) {
             <p className="font-medium text-white">{user.name}</p>
             <p className="text-white/50">{user.email}</p>
           </div>
-          <form action="/api/auth/logout" method="POST">
+          <form action={signOut}>
             <button
               type="submit"
               className="text-white/60 hover:text-white"
@@ -52,7 +53,7 @@ export async function AdminChrome({ children }: { children: React.ReactNode }) {
             <Link href={home}>
               <ChiLogo />
             </Link>
-            <form action="/api/auth/logout" method="POST">
+            <form action={signOut}>
               <button type="submit" className="text-sm text-[#5C5557]">
                 Sign out
               </button>

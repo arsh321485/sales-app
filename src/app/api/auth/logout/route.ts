@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { SESSION_COOKIE, isHttpsRequest, sessionCookieOptions } from "@/lib/auth";
 
 function clearSessionAndRedirect(req: Request) {
-  const res = NextResponse.redirect(new URL("/login", req.url));
+  // 303 so form POSTs become a GET to /login (307 would stay on this URL)
+  const res = NextResponse.redirect(new URL("/login", req.url), 303);
   res.cookies.set(SESSION_COOKIE, "", {
     ...sessionCookieOptions(0, isHttpsRequest(req)),
     maxAge: 0,
